@@ -21,6 +21,9 @@ Exactly-`s` để cố định kích thước nhóm. C3 dùng các mệnh đề 
 | `totalizer` | Totalizer |
 | `cardnetwrk` | Cardinality Network |
 
+Nhóm triển khai NSC theo công thức của Kieu và cộng sự. Ba mã hóa C2 còn
+lại dùng `CardEnc.equals` của PySAT. [Bài báo NSE/NSC](https://doi.org/10.1051/ro/2025155) · [Tài liệu PySAT](https://pysathq.github.io/docs/html/api/card.html)
+
 Có thể truyền ràng buộc phá đối xứng qua `symmetry_clauses` bằng ID của
 các biến chính (`1..n*g*w`).
 
@@ -34,8 +37,9 @@ python -m venv .venv
 python -m pip install -r requirements-sat.txt
 ```
 
-Trên Linux/macOS, kích hoạt bằng `source .venv/bin/activate`. Để chạy
-benchmark chung và vẽ biểu đồ, cài `python -m pip install -r requirements.txt`.
+Trên Linux/macOS, kích hoạt bằng `source .venv/bin/activate`. Để chạy CP-SAT,
+ILP, benchmark chung hoặc vẽ biểu đồ, cài bộ phụ thuộc đầy đủ bằng
+`python -m pip install -r requirements.txt`.
 
 ## Chạy SAT
 
@@ -50,6 +54,16 @@ Có thể xuất DIMACS qua CLI chung của nhóm.
 
 ```powershell
 python main.py -w 3 -g 2 -s 2 --method sat --amo nsc --solver cadical --export-cnf output/example.cnf
+```
+
+## Chạy Order Encoding, CP-SAT và ILP
+
+Các lệnh dưới đây dùng cùng bài `2-2-3`. Chạy ILP cần giấy phép Gurobi hợp lệ.
+
+```powershell
+python main.py -w 3 -g 2 -s 2 --method order --timeout 10
+python main.py -w 3 -g 2 -s 2 --method cp --timeout 10
+python main.py -w 3 -g 2 -s 2 --method ilp --timeout 10
 ```
 
 ## Dùng trong code của nhóm
@@ -89,8 +103,8 @@ Chạy `python -m unittest discover -s tests -v` để kiểm thử bộ mã hó
 Lượt benchmark đã lưu dùng 64 bài được bật trong danh sách đầu vào, `--sb none`,
 một luồng và ngân sách 60 giây mỗi cấu hình. Đồng hồ của worker bắt đầu sau
 khi nạp module của phương pháp và khởi tạo môi trường Gurobi cho ILP, rồi
-tính từ dựng mô hình đến kiểm chứng. Giới hạn tài nguyên cho SAT/Order dựa
-trên ước lượng số mệnh đề C3.
+tính từ dựng mô hình đến kiểm chứng. Giới hạn tài nguyên cho SAT/Order là
+5.000.000 mệnh đề theo ước lượng C3.
 [Danh sách đầu vào](benchmarks/benchmark_instances.csv) · [CSV kết quả](benchmarks/results.csv) · [Metadata](benchmarks/results.csv.meta.json)
 
 Trong 768 dòng kết quả, 512 dòng là SAT one-hot (`64 bài × 4 encoding × 2 solver`).
@@ -98,19 +112,23 @@ Nhánh này có 240 cấu hình tìm được lịch hợp lệ trên 33 bài, 5
 200 `TIMEOUT` và 16 `SKIPPED_RESOURCE_LIMIT`. Hai trạng thái cuối biểu thị các
 cấu hình chưa đưa ra quyết định SAT/UNSAT.
 
+Các lượt đo bổ sung được lưu riêng, mỗi CSV có tệp `.meta.json` đi kèm.
+[Kết quả SB1](benchmarks/results_sb1.csv) · [Kết quả SB1+SB2](benchmarks/results_sb_full.csv) · [Hai bài CP-SAT quy mô lớn](benchmarks/results_giant_cp.csv)
+
 Để chạy lại đủ bốn phương pháp, cài dependency chung, cấu hình giấy phép
 Gurobi và ghi vào một file mới. Giữ `.meta.json` cạnh CSV để tiếp tục bằng
 `--resume` với cùng cấu hình.
 
 ```powershell
-python -m benchmarks.run_all --instances benchmarks/benchmark_instances.csv --output output/benchmark_reproduction/results.csv --sb none --run-budget 60 --threads 1 --resume
+python -m benchmarks.run_all --instances benchmarks/benchmark_instances.csv --output output/benchmark_reproduction/results.csv --sb none --run-budget 60 --threads 1 --max-clauses 5000000 --resume
 ```
 
-Để dựng lại biểu đồ CNSPlots từ dữ liệu đã lưu, chạy lệnh dưới đây. Các biểu
-đồ dùng `total_time_seconds` và ngân sách ghi trong metadata.
+Lệnh dưới đây dựng lại các biểu đồ CNSPlots của benchmark baseline và
+biểu đồ phá đối xứng. Thời gian toàn lượt lấy từ `total_time_seconds` và
+ngân sách lấy từ metadata.
 
 ```powershell
-python -m benchmarks.plot_cns --input benchmarks/results.csv --output-dir output/benchmark_reproduction/figures
+python -m benchmarks.plot_cns --input benchmarks/results.csv --sb1-input benchmarks/results_sb1.csv --sb-full-input benchmarks/results_sb_full.csv --output-dir output/benchmark_reproduction/figures
 ```
 
 Mô hình SAT, công thức đếm CNF và phần thực nghiệm nằm trong [báo cáo LaTeX](paper/main.tex).

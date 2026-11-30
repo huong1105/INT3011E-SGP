@@ -96,7 +96,7 @@
 \shorttitle{Exact SAT, CP, and ILP Approaches for SGP}
 \shortauthors{D. H. Hieu et al.}
 
-\title [mode = title]{Exact Approaches for the Social Golfer Problem: A Comparative Study of SAT Cardinality Encodings, Order Encoding, Constraint Programming, and Integer Linear Programming}
+\title [mode = title]{An Empirical Comparison of SAT Encodings, Constraint Programming, and Integer Linear Programming for the Social Golfer Problem}
 
 \author[1]{Do Huy Hieu}
 \cormark[1]
@@ -1209,13 +1209,8 @@ multi-threaded search, longer time budgets, static lexicographic group ordering,
 and dynamic symmetry breaking (SBDS or SBDD). A C3 encoding with auxiliary
 pair variables could also reduce CNF size.
 
-\section*{Group Contributions and Acknowledgments}
-This project is a collaboration among three students for course INT3011E (Advanced Topics in Computer Science) at VNU University of Engineering and Technology under the supervision of Dr.~To Van Khanh:
-\begin{itemize}[noitemsep]
-    \item \textbf{Do Huy Hieu (Member 1)}: Universal Solution Verifier, schedule display, shared CLI and DIMACS exporter, OR-Tools CP-SAT model, \texttt{cnsplots} visualization, full benchmark execution (768 baseline runs, 640 symmetry-breaking runs, and giant CP-SAT tests), and paper editing (Abstract, Introduction, CP formulation, Pipeline, Experiments, Conclusion).
-    \item \textbf{Pham Van Huong (Member 2)}: Three-index one-hot SAT encoding, custom NSC and PySAT \textit{Exactly}-$s$ encodings, isolated PySAT solver runner, CSV~v1 benchmark schema, dependencies, SAT methodology, the SAT-only screening experiments, and the C2 benchmark analysis.
-    \item \textbf{Nguyen Minh Son (Member 3)}: Order Encoding, ILP formulation, symmetry-breaking module, automated benchmark suite, and ILP/Order/Symmetry sections.
-\end{itemize}
+\section*{Acknowledgments}
+This project is a collaboration among three students for course INT3011E (Advanced Topics in Computer Science) at VNU University of Engineering and Technology under the supervision of Dr.~To Van Khanh.
 We thank Dr.~To Van Khanh for his guidance, lectures, and reference papers on SGP and Order Encoding.
 
 \section*{Data and Code Availability}
@@ -1401,5 +1396,32 @@ in \textit{Principles and Practice of Constraint Programming (CP 2006)},
 LNCS, vol.~4204, pp.~650--664, Springer, 2006.
 
 \end{thebibliography}
+
+\clearpage
+\section*{Team Task Allocation}
+\begingroup
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.15}
+\noindent\begin{tabular}{@{}p{0.11\linewidth}p{0.23\linewidth}%
+  >{\raggedright\arraybackslash}p{\dimexpr0.66\linewidth-4\tabcolsep\relax}@{}}
+\toprule
+\textbf{Member} & \textbf{Full name} & \textbf{Assigned tasks} \\
+\midrule
+TV1 & Do Huy Hieu &
+Developed the universal solution verifier, schedule display, shared CLI, DIMACS exporter, and OR-Tools CP-SAT model.
+Executed 768 baseline runs, 640 symmetry-breaking runs, and large CP-SAT tests.
+Produced plots with \texttt{cnsplots} and edited the abstract, introduction, CP formulation, pipeline, experiments, and conclusion. \\
+\addlinespace
+TV2 & Pham Van Huong &
+Developed the three-index one-hot SAT model and NSC encoding, integrated three PySAT \textit{Exactly}-$s$ encodings, and implemented the isolated PySAT runner.
+Maintained dependencies and the CSV~v1 benchmark schema.
+Ran the SAT-only screening experiments, documented the SAT methodology, and analyzed the C2 benchmark results. \\
+\addlinespace
+TV3 & Nguyen Minh Son &
+Developed the Order Encoding, Gurobi ILP formulation, symmetry-breaking module, and automated benchmark suite.
+Wrote the report sections on ILP, Order Encoding, and symmetry breaking. \\
+\bottomrule
+\end{tabular}\par
+\endgroup
 
 \end{document}
