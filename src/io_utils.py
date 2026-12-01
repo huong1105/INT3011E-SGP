@@ -534,8 +534,6 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         parser.error("--export-cnf is only available with --method sat")
     if args.method != "cp" and args.workers is not None:
         parser.error("--workers is only available with --method cp")
-    if args.method == "order" and args.sb == "full":
-        parser.error("--method order only supports --sb none or sb1")
     if args.csv and args.export_cnf and Path(args.csv).resolve() == Path(args.export_cnf).resolve():
         parser.error("--csv and --export-cnf must use different output files")
 

@@ -799,8 +799,6 @@ def plot_symmetry_breaking(
     for method, enc, solver, cfg_label in configs:
         solved_by_sb: dict[str, pd.DataFrame] = {}
         for sb_mode, sub_df in datasets.items():
-            if method == "order" and sb_mode == "full":
-                continue
             sub = sub_df[
                 (sub_df["method"] == method)
                 & (sub_df["encoding"] == enc)
