@@ -108,9 +108,6 @@ def build_cases(methods, encodings, solvers, sb_modes):
                     for solver in solvers:
                         cases.append((method, encoding, solver, sb))
             elif method == "order":
-                if sb == "full":
-                    print("[skip] order + sb=full: SB2 not supported by Order Encoding")
-                    continue
                 for solver in solvers:
                     cases.append((method, "order", solver, sb))
             elif method == "cp":

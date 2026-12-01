@@ -13,22 +13,20 @@ from .io_utils import check_partner_bound, configure_safe_stdio
 from .sat_runner import SOLVER_BACKENDS, normalise_sat_options, solve_cnf
 from .verifier import verify_schedule
 
-ORDER_SB_MODES = ("none", "sb1")
+ORDER_SB_MODES = ("none", "sb1", "full")
 
 def _check_sb(sb: str) -> None:
-    """Chỉ nhận none/sb1: SB2 không biểu diễn được trong mô hình theo vị trí."""
+    """Kiểm tra chế độ SB được hỗ trợ bởi mô hình theo vị trí."""
     if sb not in ORDER_SB_MODES:
         raise ValueError(
-            f"sb must be one of {ORDER_SB_MODES} for Order Encoding, got {sb!r}: "
-            "SB2 (full) cannot be expressed in the slot-based model; "
-            "use the SAT direct encoders for sb='full'"
+            f"sb must be one of {ORDER_SB_MODES} for Order Encoding, got {sb!r}"
         )
 
 def encode_order_sgp(w: int, g: int, s: int, sb: str = "none"):
     """Sinh CNF Order Encoding, trả (clauses, num_vars, stats).
 
     Biến P_{k,j,c} in [1..n] được mã hóa bằng B_{k,j,c,v} <=> (P <= v), v in [1..n-1].
-    Chỉ hỗ trợ sb='none' hoặc 'sb1'.
+    Hỗ trợ sb='none', 'sb1' và 'full' (SB2 qua ràng buộc min-nhóm).
     """
     for name, value in (("w", w), ("g", g), ("s", s)):
         if isinstance(value, bool) or not isinstance(value, int) or value < 1:
@@ -100,7 +98,7 @@ def encode_order_sgp(w: int, g: int, s: int, sb: str = "none"):
                         n_reify += 1
 
         # 5) SB1: tuần 0 chuẩn tắc
-        if sb == "sb1":
+        if sb in ("sb1", "full"):
             for j in range(g):
                 for c in range(s):
                     fixed = j * s + c + 1
@@ -108,6 +106,20 @@ def encode_order_sgp(w: int, g: int, s: int, sb: str = "none"):
                         clauses.append(
                             [b(0, j, c, v)] if v >= fixed else [-b(0, j, c, v)]
                         )
+                        n_sb += 1
+
+        # 5b) SB2: từ tuần 1, người i là phần tử nhỏ nhất của nhóm i.
+        # Tương đương P_{k,i,0} = i+1 (slot 0 đã là min nhờ thứ tự tăng trong nhóm),
+        # nên chỉ cần tối đa 2 unit clause cho mỗi cặp (tuần, người).
+        if sb == "full" and w > 1:
+            for k in range(1, w):
+                for i in range(min(g, s)):
+                    value = i + 1
+                    if value >= 2:
+                        clauses.append([-b(k, i, 0, value - 1)])
+                        n_sb += 1
+                    if value <= n - 1:
+                        clauses.append([b(k, i, 0, value)])
                         n_sb += 1
 
         # 6) C3: không gặp lại
@@ -220,7 +232,7 @@ def main(argv=None):
     parser.add_argument("-s", type=int, required=True)
     parser.add_argument("--solver", default="cadical", choices=tuple(SOLVER_BACKENDS))
     parser.add_argument("--sb", default="none", choices=ORDER_SB_MODES,
-                        help="symmetry breaking: none or sb1 (SB2 is SAT-direct only)")
+                        help="symmetry breaking: none, sb1, or full")
     parser.add_argument("--timeout", type=float, default=60.0,
                         help="SAT backend time limit in seconds, including startup and CNF loading")
     parser.add_argument("--zero-based", action="store_true")
@@ -243,7 +255,8 @@ if __name__ == "__main__":
     if len(sys.argv) > 1:
         sys.exit(main())
     # Không có tham số: chạy bảng tự kiểm tra nhanh.
-    for w, g, s in [(2, 2, 2), (3, 2, 2), (3, 3, 3), (2, 2, 3)]:
-        r = solve_sgp_order(w, g, s, timeout_seconds=60)
-        print(f"{w}-{g}-{s}: {r['status']} verified={r['verified']} "
+    for w, g, s, sb in [(2, 2, 2, "none"), (3, 2, 2, "sb1"),
+                        (3, 3, 3, "full"), (2, 2, 3, "full")]:
+        r = solve_sgp_order(w, g, s, timeout_seconds=60, sb=sb)
+        print(f"{w}-{g}-{s} sb={sb}: {r['status']} verified={r['verified']} "
               f"vars={r.get('num_vars')} clauses={r.get('num_clauses')}")
