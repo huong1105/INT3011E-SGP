@@ -428,7 +428,7 @@ For every week $2 \le t \le w$ and every player $1 \le i \le \min(g, s)$,
 \end{equation}
 After SB1, players $1, \ldots, \min(g, s)$ all share group~1 in week~1, so by C3 they must appear in distinct groups in every week $t \ge 2$. Permuting the group labels of each week $t \ge 2$ so that player $i$ lands in group $i$ preserves C1, C2, C3, and week~1. Thus \texttt{full} (\eqref{eq:sb1} and \eqref{eq:sb2}) preserves satisfiability while removing $(g!)^w$ and a large share of $n!$ symmetries.
 
-All four models enforce SB1 and SB2 directly. Direct SAT adds~\eqref{eq:sb1} and~\eqref{eq:sb2} as unit clauses, while CP-SAT and Gurobi ILP fix the corresponding variables. In Order Encoding, \texttt{sb1} sets the threshold pattern of week~0 slots directly. For \texttt{SB2} in week $k \ge 1$, because players $1, \ldots, i-1$ are already pinned to groups $0, \ldots, i-2$, strict slot ordering~\eqref{eq:order-strict} forces player $i$ into the first slot $c=0$ of group $i-1$ ($P_{k,i-1,0} = i$), requiring at most two unit clauses ($\neg B_{k,i-1,0,i-1}$ and $B_{k,i-1,0,i}$) per pinned player and week.
+All four models enforce SB1 and SB2 directly. Direct SAT adds~\eqref{eq:sb1} and~\eqref{eq:sb2} as unit clauses, while the CP and ILP models fix the corresponding variables. In Order Encoding, \texttt{sb1} sets the threshold pattern of week~0 slots directly. For \texttt{SB2} in week $k \ge 1$, because players $1, \ldots, i-1$ are already pinned to groups $0, \ldots, i-2$, strict slot ordering~\eqref{eq:order-strict} forces player $i$ into the first slot $c=0$ of group $i-1$ ($P_{k,i-1,0} = i$), requiring at most two unit clauses ($\neg B_{k,i-1,0,i-1}$ and $B_{k,i-1,0,i}$) per pinned player and week.
 
 \section{Experimental evaluation}
 \label{sec:experiments}
@@ -436,7 +436,7 @@ All four models enforce SB1 and SB2 directly. Direct SAT adds~\eqref{eq:sb1} and
 \subsection{Benchmark instances}
 \label{sec:exp_setup}
 
-We use the 66 standard SGP instances collected in Kieu et al.~\cite{kieu2025nse}, spanning $n \in [6, 190]$ players and $w \in [2, 14]$ weeks. The reference dataset includes 41 SAT instances, 15 UNSAT instances, and 10 instances with unknown status. We evaluate all 12 solver configurations on 64 active instances. The two remaining instances with the largest number of players and weeks together (\texttt{11-11-12} with $n=121$ and \texttt{13-13-14} with $n=169$) exceed memory limits for CNF formulas and are tested separately with CP-SAT.
+We use the 66 standard SGP instances collected in Kieu et al.~\cite{kieu2025nse}, spanning $n \in [6, 190]$ players and $w \in [2, 14]$ weeks. The reference dataset includes 41 SAT instances, 15 UNSAT instances, and 10 instances with unknown status. We evaluate all 14 solver configurations on 64 active instances. The two remaining instances with the largest number of players and weeks together (\texttt{11-11-12} with $n=121$ and \texttt{13-13-14} with $n=169$) exceed memory limits for CNF formulas and are tested separately with the two CP solvers.
 
 \subsection{Experimental setup and metrics}
 
