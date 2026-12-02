@@ -31,6 +31,8 @@ from src.verifier import verify_schedule
 METHODS = ("sat", "order", "cp", "ilp")
 C2_ENCODINGS = ("nsc", "seqcounter", "totalizer", "cardnetwrk")
 SAT_SOLVERS = ("cadical", "glucose")
+CP_SOLVERS = ("cp-sat", "cplex-cp")
+ILP_SOLVERS = ("gurobi", "cplex-mip")
 SB_MODES = ("none", "sb1", "full")
 
 CNF_METHODS = ("sat", "order")
@@ -98,7 +100,14 @@ def load_instances(path):
     return rows
 
 
-def build_cases(methods, encodings, solvers, sb_modes):
+def build_cases(
+    methods,
+    encodings,
+    solvers,
+    sb_modes,
+    cp_solvers=("cp-sat",),
+    ilp_solvers=("gurobi",),
+):
     """Sinh tổ hợp cấu hình hợp lệ theo từng phương pháp."""
     cases = []
     for sb in sb_modes:
@@ -111,9 +120,11 @@ def build_cases(methods, encodings, solvers, sb_modes):
                 for solver in solvers:
                     cases.append((method, "order", solver, sb))
             elif method == "cp":
-                cases.append((method, "", "cp-sat", sb))
+                for cp_solver in cp_solvers:
+                    cases.append((method, "", cp_solver, sb))
             else:
-                cases.append((method, "", "gurobi", sb))
+                for ilp_solver in ilp_solvers:
+                    cases.append((method, "", ilp_solver, sb))
     return cases
 
 
@@ -135,16 +146,28 @@ def run_case(instance, case, timeout_seconds, num_threads=None):
         return solve_sgp_order(w, g, s, solver=solver,
                                timeout_seconds=timeout_seconds, sb=sb)
     if method == "cp":
+        if solver == "cplex-cp":
+            from src.cplex_cp_solver import solve_sgp_cplex_cp
+
+            return solve_sgp_cplex_cp(
+                w, g, s, timeout_seconds=timeout_seconds, sb=sb, num_workers=num_threads
+            )
         from src.cp_solver import solve_sgp_cp
 
         return solve_sgp_cp(w, g, s, timeout_seconds=timeout_seconds, sb=sb, num_workers=num_threads)
 
+    if solver == "cplex-mip":
+        from src.cplex_mip_solver import solve_sgp_cplex_mip
+
+        return solve_sgp_cplex_mip(
+            w, g, s, timeout_seconds=timeout_seconds, sb=sb, num_threads=num_threads
+        )
     from src.ilp_solver import solve_sgp_ilp
 
     return solve_sgp_ilp(w, g, s, timeout_seconds=timeout_seconds, sb=sb, num_threads=num_threads)
 
 
-def _prepare_case(method):
+def _prepare_case(method, solver=None):
     """Chuẩn bị solver trước khi đo."""
     try:
         if method == "sat":
@@ -152,8 +175,16 @@ def _prepare_case(method):
         elif method == "order":
             from src import order_encoder  # noqa: F401
         elif method == "cp":
+            if solver == "cplex-cp":
+                from src.cplex_cp_solver import prepare_cplex_cp
+
+                return prepare_cplex_cp()
             from src import cp_solver  # noqa: F401
         else:
+            if solver == "cplex-mip":
+                from src.cplex_mip_solver import prepare_cplex_mip
+
+                return prepare_cplex_mip()
             from src.ilp_solver import prepare_gurobi
 
             return prepare_gurobi()
@@ -310,7 +341,7 @@ def _worker_main(spec_path, out_path):
     }
     case = (spec["method"], spec["encoding"], spec["solver"], spec["sb"])
 
-    result = _prepare_case(case[0])
+    result = _prepare_case(case[0], case[2])
     if result is None:
         started = time.perf_counter()
         start_path = Path(spec["start_path"])
@@ -342,6 +373,8 @@ def main(argv=None):
     parser.add_argument("--methods", default=",".join(METHODS))
     parser.add_argument("--encodings", default=",".join(C2_ENCODINGS))
     parser.add_argument("--solvers", default=",".join(SAT_SOLVERS))
+    parser.add_argument("--cp-solvers", default="cp-sat")
+    parser.add_argument("--ilp-solvers", default="gurobi")
     parser.add_argument("--sb", default="none", choices=SB_MODES)
     parser.add_argument("--timeout", type=float,
                         help="giới hạn riêng của backend, phạm vi khác nhau theo phương pháp")
@@ -385,7 +418,16 @@ def main(argv=None):
     methods = _split(args.methods, METHODS, "--methods")
     encodings = _split(args.encodings, C2_ENCODINGS, "--encodings")
     solvers = _split(args.solvers, SAT_SOLVERS, "--solvers")
-    cases = build_cases(methods, encodings, solvers, (args.sb,))
+    cp_solvers = _split(args.cp_solvers, CP_SOLVERS, "--cp-solvers")
+    ilp_solvers = _split(args.ilp_solvers, ILP_SOLVERS, "--ilp-solvers")
+    cases = build_cases(
+        methods,
+        encodings,
+        solvers,
+        (args.sb,),
+        cp_solvers=cp_solvers,
+        ilp_solvers=ilp_solvers,
+    )
     if not cases:
         parser.error("No method supports the selected SB")
     if args.threads != 1 and any(case[0] in CNF_METHODS for case in cases):
@@ -476,7 +518,7 @@ def _run_suite(args, instances, cases, output, rows, run_budget, case_timeout):
                 except (OSError, ValueError, subprocess.SubprocessError) as exc:
                     result = {"status": "ERROR", "error": f"{type(exc).__name__}: {exc}"}
             else:
-                result = _prepare_case(case[0])
+                result = _prepare_case(case[0], case[2])
                 if result is None:
                     result = _execute_case(
                         instance, case, case_timeout, args.threads, time.perf_counter()

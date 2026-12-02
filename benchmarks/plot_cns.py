@@ -33,8 +33,10 @@ SOLVER_DISPLAY_NAMES = {
     "cp-sat": "OR-Tools CP-SAT",
     "ortools": "OR-Tools CP-SAT",
     "ortools-cp-sat": "OR-Tools CP-SAT",
+    "cplex-cp": "CPLEX CP",
     "gurobi": "Gurobi",
     "cplex": "CPLEX",
+    "cplex-mip": "CPLEX MIP",
 }
 
 METHOD_SOLVER_LABELS = {
@@ -45,8 +47,10 @@ METHOD_SOLVER_LABELS = {
     ("cp", "cp-sat"): "CP (OR-Tools CP-SAT)",
     ("cp", "ortools"): "CP (OR-Tools CP-SAT)",
     ("cp", "ortools-cp-sat"): "CP (OR-Tools CP-SAT)",
+    ("cp", "cplex-cp"): "CP (CPLEX CP)",
     ("ilp", "gurobi"): "ILP (Gurobi)",
     ("ilp", "cplex"): "ILP (CPLEX)",
+    ("ilp", "cplex-mip"): "ILP (CPLEX MIP)",
 }
 
 
@@ -386,18 +390,26 @@ def plot_cactus(
     if groups[sat_label].empty:
         print(f"[Warning] No attempted cases for {sat_label}; skipping the three-method cactus plot.")
         return []
+    preferred_solvers = {
+        "cp": ("cp-sat", "cplex-cp"),
+        "ilp": ("gurobi", "cplex-mip"),
+    }
     for method in ("cp", "ilp"):
         sub = attempts[attempts["method"] == method]
-        solvers = sub["solver"].unique()
-        if len(solvers) != 1:
-            print(f"[Warning] Cactus requires one {method.upper()} solver with attempted cases; "
-                  "skipping the three-method cactus plot.")
-            return []
-        solver = solvers[0]
-        label = METHOD_SOLVER_LABELS.get(
-            (method, solver), f"{method.upper()} ({_format_solver_name(solver)})"
-        )
-        groups[label] = sub
+        if sub.empty:
+            continue
+        present = set(sub["solver"].unique())
+        ordered_solvers = [s for s in preferred_solvers[method] if s in present]
+        ordered_solvers.extend(sorted(present - set(ordered_solvers)))
+        for solver in ordered_solvers:
+            label = METHOD_SOLVER_LABELS.get(
+                (method, solver), f"{method.upper()} ({_format_solver_name(solver)})"
+            )
+            groups[label] = sub[sub["solver"] == solver]
+
+    if len(groups) < 2:
+        print("[Warning] Need at least two methods/solvers for the cactus plot; skipping.")
+        return []
 
     common = set.intersection(*(set(sub["instance"]) for sub in groups.values()))
     if not common:
@@ -431,7 +443,10 @@ def plot_cactus(
     plot_df = pd.DataFrame(rows)
     hue_order = [label for label in groups if counts[label]]
 
-    cns.figure(width=5.4, height=3.6, unit="in", color_cycle="Nature")
+    if len(groups) > 3:
+        cns.figure(width=6.0, height=3.9, unit="in", color_cycle="Nature")
+    else:
+        cns.figure(width=5.4, height=3.6, unit="in", color_cycle="Nature")
     ax = cns.lineplot(
         data=plot_df,
         x="solved_instances",
@@ -785,7 +800,9 @@ def plot_symmetry_breaking(
         ("order", "order", "cadical", "Order\n(CaDiCaL)"),
         ("order", "order", "glucose", "Order\n(Glucose)"),
         ("cp", "", "cp-sat", "CP-SAT"),
+        ("cp", "", "cplex-cp", "CPLEX\nCP"),
         ("ilp", "", "gurobi", "Gurobi\nILP"),
+        ("ilp", "", "cplex-mip", "CPLEX\nMIP"),
     ]
     sb_styles = {
         "none": ("SB=none", "#4c72b0"),
@@ -849,7 +866,8 @@ def plot_symmetry_breaking(
     cfg_labels = [c[3] for c in configs if c[3] in set(dec_df["config"])]
     modes = [m for m in ("none", "sb1", "full") if m in datasets]
 
-    fig = cns.figure(width=8.8, height=4.0, unit="in")
+    wide = len(cfg_labels) > 6
+    fig = cns.figure(width=10.6 if wide else 8.8, height=4.2 if wide else 4.0, unit="in")
     ax1, ax2 = fig.subplots(1, 2)
 
     width = 0.25
@@ -893,7 +911,7 @@ def plot_symmetry_breaking(
             color="#222222",
         )
 
-    ax1.set_xticks(range(len(cfg_labels)), cfg_labels, fontsize=7.5)
+    ax1.set_xticks(range(len(cfg_labels)), cfg_labels, fontsize=6.5 if wide else 7.5)
     ax1.set_ylim(0, max_dec * 1.18)
     ax1.set_ylabel("Solver-Decided Instances (Excl. Precheck)")
     ax1.set_title("(a) Solved Coverage: SAT (solid) + UNSAT (hatched)", fontsize=9.5, pad=8)
@@ -924,7 +942,7 @@ def plot_symmetry_breaking(
         f"{lbl}\n($n_{{\\mathrm{{sh}}}}={int(n_sh_map[lbl])}$)" if lbl in n_sh_map else lbl
         for lbl in cfg_labels
     ]
-    ax2.set_xticks(range(len(cfg_labels)), rt_tick_labels, fontsize=7.3)
+    ax2.set_xticks(range(len(cfg_labels)), rt_tick_labels, fontsize=6.3 if wide else 7.3)
     ax2.set_ylim(0, max_rt * 1.24)
     ax2.set_ylabel("Mean Total Time on Shared SAT (s)")
     ax2.set_title("(b) Paired Mean Runtime on Shared Solved SAT", fontsize=9.5, pad=8)

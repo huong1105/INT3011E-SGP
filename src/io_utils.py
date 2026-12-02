@@ -16,7 +16,9 @@ from typing import Any, Iterable, Iterator, Mapping, Sequence, TextIO
 
 VALID_METHODS = ("sat", "order", "cp", "ilp")
 VALID_C2_ENCODINGS = ("nsc", "seqcounter", "totalizer", "cardnetwrk")
-VALID_SOLVERS = ("cadical", "glucose", "cp-sat", "gurobi")
+CP_SOLVERS = ("cp-sat", "cplex-cp")
+ILP_SOLVERS = ("gurobi", "cplex-mip")
+VALID_SOLVERS = ("cadical", "glucose", "cp-sat", "cplex-cp", "gurobi", "cplex-mip")
 VALID_SB_MODES = ("none", "sb1", "full")
 
 DEFAULT_SOLVER_BY_METHOD = {
@@ -463,7 +465,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
         "--solver",
         default=None,
         choices=VALID_SOLVERS,
-        help="solver backend (cadical, glucose, cp-sat, gurobi); defaults by --method",
+        help="solver backend (cadical, glucose, cp-sat, cplex-cp, gurobi, cplex-mip); defaults by --method",
     )
     parser.add_argument(
         "--sb",
@@ -545,9 +547,9 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
             parser.error(
                 f"Method --method {args.method} only supports --solver cadical or glucose"
             )
-        if args.method == "cp" and args.solver != "cp-sat":
-            parser.error("Method --method cp only supports --solver cp-sat")
-        if args.method == "ilp" and args.solver != "gurobi":
-            parser.error("Method --method ilp only supports --solver gurobi")
+        if args.method == "cp" and args.solver not in CP_SOLVERS:
+            parser.error("Method --method cp only supports --solver cp-sat or cplex-cp")
+        if args.method == "ilp" and args.solver not in ILP_SOLVERS:
+            parser.error("Method --method ilp only supports --solver gurobi or cplex-mip")
 
     return args

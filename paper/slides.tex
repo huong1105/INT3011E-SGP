@@ -1,0 +1,583 @@
+\documentclass[10pt]{beamer}
+
+\usetheme{Frankfurt}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}[frame number]
+
+\usepackage[T5]{fontenc}
+\usepackage[vietnamese]{babel}
+\usepackage{tgheros}
+\usepackage{tgcursor}
+\renewcommand{\sfdefault}{qhv}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+
+\graphicspath{{figures/}{./}}
+\newcommand{\includesafeimage}[2][width=\textwidth]{%
+  \IfFileExists{figures/#2}{\includegraphics[#1]{figures/#2}}{%
+    \IfFileExists{#2}{\includegraphics[#1]{#2}}{%
+      \fbox{\parbox[c][3.8cm][c]{0.92\linewidth}{\centering\scriptsize Chưa tải ảnh: \texttt{\detokenize{#2}}}}%
+    }%
+  }%
+}
+
+\title{Các phương pháp giải chính xác cho bài toán Social Golfer: Mã hóa SAT, Lập trình ràng buộc và ILP}
+\author{Đỗ Huy Hiếu, Phạm Văn Hướng và Nguyễn Minh Sơn}
+\institute{Khoa Công nghệ Thông tin,\\
+Trường Đại học Công nghệ,\\
+Đại học Quốc gia Hà Nội}
+\date{INT3011E: Các chủ đề nâng cao trong Khoa học Máy tính}
+
+\begin{document}
+
+%--------------------------------------------------
+% Slide 1: Trang tiêu đề
+%--------------------------------------------------
+\begin{frame}[plain]
+\titlepage
+\vfill
+\rule{0.78\textwidth}{0.4pt}\par
+{\scriptsize\itshape
+Giảng viên hướng dẫn: TS.\ Tô Văn Khánh.\\
+Mã nguồn và dữ liệu: \url{https://github.com/huong1105/INT3011E-SGP}\par}
+\end{frame}
+
+%--------------------------------------------------
+% Slide 2: Nội dung trình bày
+%--------------------------------------------------
+\begin{frame}{Nội dung trình bày}
+\tableofcontents
+\end{frame}
+
+%==================================================
+\section{Giới thiệu}
+%==================================================
+
+%--------------------------------------------------
+% Slide 3: Bối cảnh & Động lực
+%--------------------------------------------------
+\begin{frame}{Giới thiệu bài toán}
+\begin{itemize}
+    \item \textbf{Social Golfer Problem (SGP)} (CSPLib 010) là bài toán lập lịch tổ hợp kinh điển, ứng dụng trong xếp lịch thi đấu, chia nhóm thảo luận và lập thời khóa biểu.
+    \item \textbf{Độ phức tạp:} Bài toán quyết định tổng quát hiện vẫn chưa biết thuộc lớp P hay NP-đầy đủ; tuy nhiên phiên bản hoàn thiện từ lịch cho trước là NP-đầy đủ.
+    \item \textbf{Ví dụ nhỏ} (\texttt{3-2-2}: $g=3$ nhóm, $s=2$ người/nhóm, $w=2$ tuần, $n=6$ người):
+    \begin{itemize}
+        \item Tuần 1: $\{1, 2\}, \{3, 4\}, \{5, 6\}$
+        \item Tuần 2: $\{1, 3\}, \{2, 5\}, \{4, 6\}$
+    \end{itemize}
+    Mọi cặp người chơi gặp nhau tối đa 1 lần trong cả 2 tuần.
+\end{itemize}
+\end{frame}
+
+%--------------------------------------------------
+% Slide 4: Thách thức & Mục tiêu
+%--------------------------------------------------
+\begin{frame}{Thách thức và Mục tiêu nghiên cứu}
+\begin{itemize}
+    \item \textbf{Khó khăn chính:} Không gian tìm kiếm rất lớn và chứa nhiều lịch đối xứng nhau. Chỉ tính riêng 1 tuần đã có
+    \[
+        A = \frac{(gs)!}{(s!)^g \, g!}
+    \]
+    cách chia $n = gs$ người thành $g$ nhóm không phân biệt thứ tự, dẫn tới $A^w$ lịch ứng viên trong $w$ tuần.
+    \item \textbf{Mục tiêu của nhóm:}
+    \begin{enumerate}
+        \item So sánh 4 cách mã hóa ràng buộc kích thước nhóm (C2) trong cùng mô hình SAT trực tiếp 3 chỉ số.
+        \item So sánh SAT trực tiếp (NSC) với Order Encoding dựa trên khe vị trí (slot).
+        \item So sánh SAT với các phương pháp giải chính xác CP (OR-Tools CP-SAT, IBM CPLEX CP) và ILP (Gurobi, IBM CPLEX MIP).
+        \item Đánh giá tác động của các ràng buộc phá đối xứng tĩnh (\texttt{none}, \texttt{sb1}, \texttt{full}).
+    \end{enumerate}
+\end{itemize}
+\end{frame}
+
+%==================================================
+\section{Mô hình}
+%==================================================
+
+%--------------------------------------------------
+% Slide 5: Phát biểu bài toán & Ràng buộc
+%--------------------------------------------------
+\begin{frame}{Phát biểu bài toán và các ràng buộc}
+\small
+\begin{block}{Định nghĩa: Bài toán Social Golfer $\mathrm{SGP}(g, s, w)$}
+Cho $g$ nhóm, mỗi nhóm gồm $s$ người ($n = g \cdot s$ người chơi) và $w$ tuần. Cần tìm cách xếp lịch sao cho thỏa mãn 3 điều kiện:
+\begin{itemize}\setlength{\itemsep}{2pt}
+    \item \textbf{C1 (Gán nhóm duy nhất):} Mỗi người chơi thuộc đúng 1 nhóm trong mỗi tuần.
+    \item \textbf{C2 (Kích thước nhóm):} Mỗi nhóm có đúng $s$ người chơi trong mỗi tuần.
+    \item \textbf{C3 (Không gặp lại):} Hai người bất kỳ chỉ ở cùng nhóm tối đa 1 lần.
+\end{itemize}
+\end{block}
+\vspace{2pt}
+\begin{itemize}\setlength{\itemsep}{2pt}
+    \item \textbf{Cận trên lý thuyết theo số bạn cùng nhóm:} Mỗi tuần một người gặp thêm $s - 1$ người mới trong tổng số $n - 1$ người còn lại. Với $s > 1$, điều kiện cần là:
+    \vspace{-4pt}
+    \[
+        w \le w_{\max} = \left\lfloor \frac{g \cdot s - 1}{s - 1} \right\rfloor.
+    \]
+    \vspace{-6pt}
+    \item Nếu $w > w_{\max}$, hệ thống kết luận ngay \texttt{UNSAT\_PRECHECK} trong $O(1)$ trước khi dựng mô hình.
+\end{itemize}
+\end{frame}
+
+%--------------------------------------------------
+% Slide 6: Mô hình Lập trình ràng buộc (CP)
+%--------------------------------------------------
+\begin{frame}{Mô hình CP (OR-Tools CP-SAT và CPLEX CP)}
+\small
+\begin{itemize}\setlength{\itemsep}{2pt}
+    \item Đặt $K=\{0,\ldots,w-1\}$, $J=\{0,\ldots,g-1\}$, $C=\{0,\ldots,s-1\}$, $P=\{0,\ldots,n-1\}$.
+    \item Hai bộ giải \textbf{OR-Tools CP-SAT} và \textbf{IBM CPLEX CP Optimizer} dùng chung mô hình:
+\end{itemize}
+\setlength{\abovedisplayskip}{3pt}
+\setlength{\belowdisplayskip}{3pt}
+\begin{align*}
+    \text{slot}_{k,j,c} &\in P, \qquad \text{slot}_{k,j,c} < \text{slot}_{k,j,c+1} && \text{(thứ tự trong nhóm)} \\
+    \texttt{AllDifferent}&\big(\{\text{slot}_{k,j,c}\}\big), \quad \texttt{Inverse}\big(\text{slot}_k, \text{pos}_k\big) && \text{(C1 và ánh xạ ngược)} \\
+    \text{group\_of}_{k,i} &= \lfloor \text{pos}_{k,i} / s \rfloor && \text{(nhóm của người $i$)} \\
+    \sum_{k=0}^{w-1} &\mathbb{I}\big(\text{group\_of}_{k,i_1} = \text{group\_of}_{k,i_2}\big) \le 1 && \forall i_1 < i_2\ \text{(C3)}
+\end{align*}
+\begin{itemize}
+    \item \textbf{Lợi thế khi $n$ lớn:} C2 tự thỏa theo số slot; C3 chỉ dùng $w \binom{n}{2}$ điều kiện gặp mặt thay vì $O(n^2 w^2 g^2)$ mệnh đề CNF.
+\end{itemize}
+\end{frame}
+
+%--------------------------------------------------
+% Slide 7: Mô hình Quy hoạch tuyến tính nguyên (ILP / MIP)
+%--------------------------------------------------
+\begin{frame}{Mô hình ILP / MIP (Gurobi và CPLEX MIP)}
+\small
+\begin{itemize}\setlength{\itemsep}{2pt}
+    \item Dùng biến nhị phân $x_{i,j,k} \in \{0,1\}$ (người $i$ vào nhóm $j$, tuần $k$) và biến liên tục $y_{i_1,i_2,j,k} \in [0,1]$ để tuyến tính hóa $x_{i_1,j,k} \cdot x_{i_2,j,k}$:
+\end{itemize}
+\setlength{\abovedisplayskip}{2pt}
+\setlength{\belowdisplayskip}{2pt}
+\begin{align*}
+    \sum_{j=0}^{g-1} x_{i,j,k} &= 1 && \forall i, k\ \text{(C1)} \\
+    \sum_{i=0}^{n-1} x_{i,j,k} &= s && \forall j, k\ \text{(C2)} \\
+    y_{i_1,i_2,j,k} &\ge x_{i_1,j,k} + x_{i_2,j,k} - 1 && \text{(McCormick dưới)} \\
+    y_{i_1,i_2,j,k} &\le x_{i_1,j,k}, \quad y_{i_1,i_2,j,k} \le x_{i_2,j,k} && \text{(McCormick trên)} \\
+    \sum_{k=0}^{w-1} \sum_{j=0}^{g-1} y_{i_1,i_2,j,k} &\le 1 && \forall i_1 < i_2\ \text{(C3)}
+\end{align*}
+\begin{itemize}\setlength{\itemsep}{2pt}
+    \item Do $x \in \{0,1\}$ và hàm mục tiêu bằng 0, McCormick ép $y \in \{0,1\}$ mà không cần khai báo nguyên.
+    \item Kích thước: $ngw$ biến nhị phân, $\binom{n}{2}gw$ liên tục và $nw + gw + 3\binom{n}{2}gw + \binom{n}{2}$ ràng buộc.
+\end{itemize}
+\end{frame}
+
+%==================================================
+\section{Mã hóa SAT}
+%==================================================
+
+%--------------------------------------------------
+% Slide 8: Mã hóa SAT trực tiếp 3 chỉ số
+%--------------------------------------------------
+\begin{frame}{Mã hóa SAT trực tiếp 3 chỉ số}
+\begin{itemize}
+    \item Biến Boolean chính ($V_{\text{chính}} = ngw$, đánh số từ 1 cho $i,j,t$):
+    \[
+        x_{i,j,t} = 1 \iff \text{người chơi $i$ thuộc nhóm $j$ ở tuần $t$}.
+    \]
+    \item \textbf{C1 (Mỗi người-tuần đúng 1 nhóm):}
+    \[
+        \bigvee_{j=1}^{g} x_{i,j,t}
+        \qquad\text{và}\qquad
+        \neg x_{i,j,t} \lor \neg x_{i,j',t} \quad (1 \le j < j' \le g).
+    \]
+    \item \textbf{C2 (Đúng $s$ người mỗi nhóm-tuần):} $\sum_{i=1}^{n} x_{i,j,t} = s$ (thử nghiệm 4 kiểu mã hóa CNF).
+    \item \textbf{C3 (Không lặp lại cặp):} Với $i < i'$, $t < t'$ và mọi cặp nhóm $j, j'$:
+    \[
+        \neg x_{i,j,t} \lor \neg x_{i',j,t} \lor \neg x_{i,j',t'} \lor \neg x_{i',j',t'},
+        \qquad
+        C_3 = \binom{w}{2} g^2 \binom{n}{2} \text{ mệnh đề}.
+    \]
+\end{itemize}
+\end{frame}
+
+%--------------------------------------------------
+% Slide 9: 4 kiểu mã hóa lực lượng cho C2
+%--------------------------------------------------
+\begin{frame}{Các kiểu mã hóa lực lượng cho ràng buộc C2}
+\small
+\begin{itemize}
+    \item Với mỗi nhóm-tuần $(j,t)$, cần mã hóa $\sum_{i=1}^{n} a_i = k$ ($a_i = x_{i,j,t}$, $k = s$), trong khi giữ nguyên hoàn toàn các mệnh đề C1 và C3.
+\end{itemize}
+\vspace{2pt}
+\begin{table}
+\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Chi phí tiệm cận cho một ràng buộc $\sum_{i=1}^n a_i = k$.}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Mã hóa & Biến phụ & Mệnh đề & Ý tưởng chính \\
+\midrule
+NSC & $k(2n - k - 1)/2$ & $O(kn)$ & Thanh ghi tiền tố cắt gọn \\
+Sequential Counter & $O(kn)$ & $O(kn)$ & Lưới đếm 2 chiều ($\le k$, $\ge k$) \\
+Totalizer & $O(n \log n)$ & $O(n^2)$ & Cây nhị phân cộng dồn \\
+Cardinality Network & $O(n \log^2 n)$ & $O(n \log^2 n)$ & Mạng sắp xếp chẵn-lẻ \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{itemize}
+    \item Tổng kích thước công thức CNF: $V = ngw + gw A_e(n, s)$ biến và $C = C_1 + gw C_e(n, s) + C_3$ mệnh đề.
+\end{itemize}
+\end{frame}
+
+%--------------------------------------------------
+% Slide 10: Mã hóa New Sequential Counter (NSC)
+%--------------------------------------------------
+\begin{frame}{Chi tiết mã hóa New Sequential Counter (NSC)}
+\small
+\begin{itemize}\setlength{\itemsep}{2pt}
+    \item Với $1 \le k < n$, NSC dùng các biến thanh ghi ngưỡng bị cắt gọn:
+    \vspace{-4pt}
+    \[
+        R_{i,h} \iff \sum_{u=1}^{i} a_u \ge h,
+        \qquad 1 \le i \le n-1,\quad 1 \le h \le \min(i, k).
+    \]
+    \vspace{-4pt}
+    \item Các luật khởi tạo và chuyển trạng thái ($2 \le i \le n-1$):
+    \vspace{-4pt}
+    \begin{align*}
+        &\neg a_i \lor R_{i,1}, && a_i \lor \neg R_{i,i}, \\
+        &\neg R_{i-1,h} \lor R_{i,h}, && \neg a_i \lor \neg R_{i-1,h-1} \lor R_{i,h}, \\
+        &a_i \lor R_{i-1,h} \lor \neg R_{i,h}, && R_{i-1,h-1} \lor \neg R_{i,h}.
+    \end{align*}
+    \vspace{-4pt}
+    \item Ràng buộc chặn dưới ($\ge k$) và chặn trên ($\le k$):
+    \vspace{-4pt}
+    \begin{align*}
+        &(R_{n-1,k} \lor a_n) \land (R_{n-1,k} \lor R_{n-1,k-1}), \\
+        &\neg a_i \lor \neg R_{i-1,k} \qquad (k+1 \le i \le n).
+    \end{align*}
+    \vspace{-6pt}
+    \item Việc giới hạn $h \le \min(i,k)$ loại bỏ các ô đếm vô nghĩa, giúp tối thiểu hóa số biến phụ.
+\end{itemize}
+\end{frame}
+
+%--------------------------------------------------
+% Slide 11: Order Encoding theo slot
+%--------------------------------------------------
+\begin{frame}{Order Encoding dựa trên vị trí slot}
+\begin{itemize}
+    \item Biểu diễn giá trị nguyên của mỗi slot $P_{k,j,c} \in \{1,\ldots,n\}$ bằng biến ngưỡng:
+    \[
+        B_{k,j,c,v} \iff (P_{k,j,c} \le v), \qquad 1 \le v \le n-1.
+    \]
+    \item Tính đơn điệu miền giá trị: $\neg B_{k,j,c,v} \lor B_{k,j,c,v+1}$; tăng ngặt trong nhóm: $P_{k,j,c} < P_{k,j,c+1}$.
+    \item \textbf{Ràng buộc C1 bằng tổng theo ngưỡng:}
+    \[
+        \sum_{j \in J}\sum_{c \in C} B_{k,j,c,v} = v \qquad (\forall k \in K,\ 1 \le v \le n-1)
+    \]
+    được biên dịch qua Sequential Counter, sinh $O(w n^3)$ biến phụ và mệnh đề.
+    \item \textbf{Nối kênh một chiều cho C3:} $(P_{k,j,c} = v) \to e_{k,v,j}$ để dùng lại đúng dạng mệnh đề phủ định C3 trên biến $e_{k,v,j}$.
+\end{itemize}
+\end{frame}
+
+%==================================================
+\section{Phá đối xứng}
+%==================================================
+
+%--------------------------------------------------
+% Slide 12: Các nguồn đối xứng trong SGP
+%--------------------------------------------------
+\begin{frame}{Các nguồn đối xứng trong bài toán SGP}
+\begin{itemize}
+    \item Mọi lịch hợp lệ của SGP vẫn giữ nguyên tính hợp lệ qua 3 phép hoán vị đối xứng:
+    \begin{enumerate}
+        \item \textbf{Hoán vị người chơi:} $n!$ cách đổi nhãn tập người $\{1,\ldots,n\}$.
+        \item \textbf{Hoán vị nhóm:} $(g!)^w$ cách đổi thứ tự các nhóm trong từng tuần.
+        \item \textbf{Hoán vị tuần:} $w!$ cách đảo thứ tự giữa $w$ tuần.
+    \end{enumerate}
+    \item Nếu không phá đối xứng, bộ giải CDCL và CP/ILP sẽ lặp lại việc duyệt vô ích các nhánh lời giải đẳng cấu.
+    \item Hiệu quả của phá đối xứng thể hiện rõ nhất ở các \textbf{bài toán vô nghiệm (UNSAT)}, vì bộ giải phải quét hết toàn bộ không gian tìm kiếm mới chứng minh được vô nghiệm.
+\end{itemize}
+\end{frame}
+
+%--------------------------------------------------
+% Slide 13: Ràng buộc phá đối xứng tĩnh SB1 & SB2
+%--------------------------------------------------
+\begin{frame}{Ràng buộc phá đối xứng tĩnh: SB1 và SB2}
+\begin{block}{Ba chế độ thử nghiệm (\texttt{none}, \texttt{sb1}, \texttt{full})}
+\begin{itemize}
+    \item \textbf{SB1 (cố định tuần đầu tiên):} Xếp tuần $1$ theo các khối liên tiếp:
+    \[
+        x_{(j-1)s+c,\,j,\,1} = 1 \qquad (1 \le j \le g,\ 1 \le c \le s).
+    \]
+    \item \textbf{SB2 (tách $\min(g, s)$ người đầu ở các tuần sau):} Những người $1, \ldots, \min(g, s)$ đã chung nhóm $1$ ở tuần $1$ nên sang tuần $t \ge 2$ bắt buộc tách nhóm; gán cố định người $i$ vào nhóm $i$:
+    \[
+        x_{i,\,i,\,t} = 1 \qquad (2 \le t \le w,\ 1 \le i \le \min(g, s)).
+    \]
+\end{itemize}
+\end{block}
+\begin{itemize}
+    \item Chế độ \texttt{full} kết hợp \texttt{sb1} + SB2 trên tất cả các phương pháp (SAT trực tiếp, Order Encoding, CP-SAT, CPLEX CP, Gurobi và CPLEX MIP) bằng các ràng buộc đơn vị tương đương.
+\end{itemize}
+\end{frame}
+
+%==================================================
+\section{Thực nghiệm}
+%==================================================
+
+%--------------------------------------------------
+% Slide 14: Thiết lập thực nghiệm
+%--------------------------------------------------
+\begin{frame}{Thiết lập thực nghiệm}
+\begin{itemize}
+    \item \textbf{Bộ dữ liệu:} 66 bộ test (64 ca hoạt động có $n = 6$ đến $190$, cộng thêm 2 ca cực lớn \texttt{11-11-12} và \texttt{13-13-14}).
+    \item \textbf{Điều kiện chuẩn hóa công bằng:}
+    \begin{itemize}
+        \item Chạy đơn luồng (\texttt{threads = 1}) với giới hạn tổng thời gian \textbf{60 giây} cho mỗi lượt chạy (bao gồm cả dựng mô hình và giải).
+        \item Kiểm tra cận đối tác $O(1)$ trước khi dựng mô hình (\texttt{UNSAT\_PRECHECK}).
+        \item Áp ngưỡng tối đa 5.000.000 mệnh đề C3 cho SAT/Order để tránh tràn RAM.
+        \item Mọi lịch SAT trả về đều qua bộ kiểm chứng độc lập (C1, C2, C3).
+    \end{itemize}
+    \item \textbf{Các bộ giải sử dụng:}
+    \begin{itemize}
+        \item SAT/Order: CaDiCaL 1.5.3 và Glucose 4.1 (qua PySAT 1.9).
+        \item CP: OR-Tools CP-SAT 9.15 và IBM CPLEX CP Optimizer 22.2.
+        \item ILP: Gurobi 14.0 và IBM CPLEX MIP 22.2 (giấy phép học thuật).
+    \end{itemize}
+\end{itemize}
+\end{frame}
+
+%--------------------------------------------------
+% Slide 15: Thực nghiệm 1 - Kích thước công thức C2
+%--------------------------------------------------
+\begin{frame}{TN 1: Kích thước công thức của 4 mã hóa C2}
+\begin{itemize}
+    \item Số biến phụ và tổng số mệnh đề CNF đo trực tiếp trên 4 ca nhỏ (chế độ \texttt{none}):
+\end{itemize}
+\begin{table}
+\centering\small
+\caption{Kích thước công thức CNF trên 4 bộ test nhỏ (biến phụ / tổng mệnh đề).}
+\begin{tabular}{lrrrr}
+\toprule
+Mã hóa C2 & \texttt{2-2-2} & \texttt{3-3-3} & \texttt{4-4-4} & \texttt{5-3-5} \\
+\midrule
+\textbf{NSC} & \textbf{20} / 116 & \textbf{189} / 1{,}809 & \textbf{864} / 15{,}344 & \textbf{975} / 30{,}900 \\
+SeqCounter & 32 / \textbf{104} & 324 / \textbf{1{,}728} & 1{,}536 / \textbf{15{,}040} & 1{,}800 / \textbf{30{,}675} \\
+Totalizer & 64 / 160 & 522 / 2{,}268 & 2{,}048 / 17{,}888 & 2{,}950 / 35{,}325 \\
+CardNet & 80 / 168 & 1{,}620 / 3{,}519 & 3{,}872 / 17{,}808 & 5{,}400 / 35{,}200 \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{itemize}
+    \item NSC luôn sinh ít biến phụ nhất (giảm 40--46\% so với SeqCounter ở các ca \texttt{3-3-3} đến \texttt{5-3-5}).
+    \item Tổng số mệnh đề gần nhau hơn ở các ca lớn vì phần C3 ($O(w^2 g^2 n^2)$) chiếm đa số.
+\end{itemize}
+\end{frame}
+
+%--------------------------------------------------
+% Slide 16: Thực nghiệm 1 - Hiệu năng 60s của 4 mã hóa C2
+%--------------------------------------------------
+\begin{frame}{TN 1: Thời gian giải 60 giây của 4 mã hóa C2}
+\begin{columns}[T]
+\begin{column}{0.54\textwidth}
+    \centering
+    \includesafeimage[width=\textwidth]{runtime_c2_encodings.pdf}
+\end{column}
+\begin{column}{0.44\textwidth}
+    \footnotesize
+    \textbf{64 bộ test (\texttt{none}, 60~s):}
+    \begin{itemize}\setlength{\itemsep}{3pt}
+        \item \textbf{CaDiCaL:} Cả 4 kiểu mã hóa đều giải đúng 30 ca tới $n=153$; NSC đạt trung vị thấp nhất (\textbf{0.846~s} so với 1.016--1.412~s).
+        \item \textbf{Glucose:} NSC giải nhiều ca nhất (\textbf{32}); SeqCounter nhỉnh hơn nhẹ ở trung vị chung (\textbf{0.574~s} vs.\ 0.590~s); CardNet tụt xuống 26 ca.
+        \item \textbf{Kết luận:} Chọn \textbf{NSC} làm đại diện SAT trực tiếp cho các thử nghiệm sau.
+    \end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+%--------------------------------------------------
+% Slide 17: Thực nghiệm 2 - Tổng hợp các phương pháp (SB=none)
+%--------------------------------------------------
+\begin{frame}{TN 2: So sánh các phương pháp (\texttt{SB=none}, 60~s)}
+\begin{table}
+\centering\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\caption{Tổng hợp kết quả trên 64 bộ test khi chưa phá đối xứng (7 ca UNSAT precheck).}
+\begin{tabular}{@{}lllrrrrrrr@{}}
+\toprule
+PP & Mã hóa & Bộ giải & SAT & UN & TO & Bỏ & TB (s) & TV (s) & $n_{\max}$ \\
+\midrule
+SAT & NSC & CaDiCaL 1.5 & 30 & 0 & 25 & 2 & 2.41 & 0.85 & 153 \\
+SAT & NSC & Glucose 4.1 & 32 & 0 & 23 & 2 & 3.04 & 0.86 & 153 \\
+SAT & SeqCounter & Glucose 4.1 & 31 & 0 & 24 & 2 & 3.14 & 0.87 & 153 \\
+Order & Order & CaDiCaL 1.5 & 20 & 0 & 35 & 2 & 4.72 & 0.87 & 66 \\
+Order & Order & Glucose 4.1 & 15 & 0 & 40 & 2 & 4.23 & 0.79 & 66 \\
+\midrule
+CP & - & CP-SAT 9.15 & 31 & 0 & 26 & 0 & 9.65 & 3.80 & \textbf{190} \\
+CP & - & CPLEX CP 22.2 & \textbf{34} & 0 & 23 & 0 & 3.89 & \textbf{0.10} & \textbf{190} \\
+\midrule
+ILP & - & Gurobi 14.0 & 24 & 0 & 33 & 0 & 4.00 & 1.09 & 153 \\
+ILP & - & CPLEX MIP 22.2 & 23 & \textbf{3} & 31 & 0 & 9.91 & 0.16 & 120 \\
+\bottomrule
+\end{tabular}
+\end{table}
+{\small
+\begin{itemize}
+    \item Khi chưa phá đối xứng, \textbf{CPLEX CP} đạt nhiều ca SAT nhất (\textbf{34}) với trung vị chỉ \textbf{0.10~s}; riêng \textbf{CPLEX MIP} chứng minh được \textbf{3/8 ca UNSAT} (\texttt{5-8-3}, \texttt{5-10-4}, \texttt{5-10-5}).
+\end{itemize}
+}
+\end{frame}
+
+%--------------------------------------------------
+% Slide 18: Thực nghiệm 2 - Biểu đồ Cactus & Thế mạnh từng phương pháp
+%--------------------------------------------------
+\begin{frame}{TN 2: Biểu đồ Cactus và Thế mạnh bổ trợ}
+\begin{columns}[T]
+\begin{column}{0.55\textwidth}
+    \centering
+    \includesafeimage[width=\textwidth]{cactus_sat_cp_ilp.pdf}
+\end{column}
+\begin{column}{0.43\textwidth}
+    \footnotesize
+    \begin{itemize}\setlength{\itemsep}{3pt}
+        \item \textbf{CPLEX CP vượt trội về tốc độ:} Giải nhanh nhất gần như toàn bộ đường cong Cactus (33/55 ca chung, trung bình 0.45~s trên 30 ca chung với NSC+CaDiCaL).
+        \item \textbf{Thế mạnh SAT:} Giải tốt các ca nhiều tuần sát $w_{\max}$ (ví dụ \texttt{8-3-10} trong 28.46~s trên Glucose; CP-SAT và Gurobi quá giờ).
+        \item \textbf{ILP (Gurobi \& CPLEX MIP):} Giải cực nhanh ca nhỏ ($<0.02$~s) và CPLEX MIP tự chứng minh được 3 ca UNSAT ở \texttt{none}, nhưng tăng chậm khi $\binom{n}{2}gw$ lớn.
+    \end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+%--------------------------------------------------
+% Slide 19: Thực nghiệm 3 - Bảng so sánh Direct SAT vs Order
+%--------------------------------------------------
+\begin{frame}{TN 3: SAT trực tiếp (NSC) và Order Encoding}
+\begin{table}
+\centering\scriptsize
+\setlength{\tabcolsep}{4.5pt}
+\caption{Tổng thời gian chạy (s) trên 20 ca chung đều giải được (CaDiCaL, \texttt{none}).}
+\begin{tabular}{lrrrclrrr}
+\toprule
+Bộ test & $n$ & NSC (s) & Order (s) & & Bộ test & $n$ & NSC (s) & Order (s) \\
+\midrule
+\texttt{3-2-2} & 6 & \textbf{0.19} & 0.22 & & \texttt{8-4-2} & 32 & \textbf{0.36} & 0.47 \\
+\texttt{4-3-3} & 12 & \textbf{0.22} & 0.24 & & \texttt{8-4-3} & 32 & \textbf{0.54} & 0.79 \\
+\texttt{5-3-2} & 15 & \textbf{0.22} & 0.25 & & \texttt{8-4-4} & 32 & \textbf{0.86} & 1.36 \\
+\texttt{5-3-3} & 15 & 0.26 & 0.26 & & \texttt{8-4-5} & 32 & \textbf{1.37} & 3.67 \\
+\texttt{5-3-4} & 15 & 0.29 & \textbf{0.28} & & \texttt{6-6-3} & 36 & \textbf{0.46} & 0.79 \\
+\texttt{5-3-5} & 15 & \textbf{0.30} & 0.72 & & \texttt{9-4-6} & 36 & \textbf{2.91} & 41.04 \\
+\texttt{5-3-6} & 15 & \textbf{0.52} & 8.41 & & \texttt{7-6-3} & 42 & \textbf{0.68} & 27.83 \\
+\texttt{5-4-4} & 20 & \textbf{0.32} & 1.01 & & \texttt{9-5-2} & 45 & \textbf{0.52} & 1.05 \\
+\texttt{5-5-6} & 25 & 1.84 & \textbf{0.94} & & \texttt{7-7-3} & 49 & \textbf{0.83} & 1.70 \\
+\texttt{7-4-2} & 28 & \textbf{0.28} & 0.40 & & \texttt{11-6-2} & 66 & \textbf{1.30} & 2.88 \\
+\bottomrule
+\end{tabular}
+\par\vspace{3pt}{\scriptsize Trung bình 20 ca chung: NSC \textbf{0.71~s} (3{,}574 biến) so với Order 4.72~s (44{,}426 biến, chậm hơn 6.6$\times$).}
+\end{table}
+{\small
+\begin{itemize}
+    \item Direct NSC nhanh hơn trên 17/20 ca chung (chỉ \texttt{5-5-6} Order thắng rõ rệt) và giải 30 ca so với 20 ca do Order phát sinh tới $O(w n^3)$ mệnh đề \texttt{AllDifferent}.
+\end{itemize}
+}
+\end{frame}
+
+%--------------------------------------------------
+% Slide 20: Thực nghiệm 4 - Bảng đánh giá Phá đối xứng
+%--------------------------------------------------
+\begin{frame}{TN 4: Hiệu quả phá đối xứng (\texttt{none}, \texttt{sb1}, \texttt{full})}
+\begin{table}
+\centering\scriptsize
+\setlength{\tabcolsep}{3.2pt}
+\caption{So sánh 8 cấu hình theo các chế độ phá đối xứng trên 64 bộ test (60~s).}
+\begin{tabular}{lccccc}
+\toprule
+Phương pháp / Bộ giải & \texttt{none} & \texttt{sb1} & \texttt{full} & TB cặp SAT (s) & $n_{\mathrm{sh}}$ \\
+\midrule
+SAT NSC (CaDiCaL) & 30 / 0 / 25 & 30 / 7 / 18 & 31 / 7 / 17 & 2.41 $\to$ 2.39 $\to$ \textbf{2.24} & 30 \\
+SAT NSC (Glucose) & 32 / 0 / 23 & 31 / 7 / 17 & 32 / 7 / \textbf{16} & 2.02 $\to$ 2.05 $\to$ \textbf{2.01} & 30 \\
+Order (CaDiCaL) & 20 / 0 / 35 & 25 / 7 / 23 & 27 / 7 / 21 & 4.72 $\to$ 1.54 $\to$ \textbf{1.17} & 20 \\
+Order (Glucose) & 15 / 0 / 40 & 20 / 7 / 28 & 24 / 7 / 24 & 4.23 $\to$ 0.89 $\to$ \textbf{0.83} & 15 \\
+OR-Tools CP-SAT & 31 / 0 / 26 & 30 / 7 / 20 & \textbf{32} / \textbf{8} / 17 & 9.35 $\to$ 4.29 $\to$ \textbf{3.34} & 30 \\
+IBM CPLEX CP 22.2 & \textbf{34} / 0 / 23 & \textbf{33} / 7 / 17 & \textbf{32} / 7 / 18 & 2.11 $\to$ \textbf{0.57} $\to$ \textbf{0.57} & 32 \\
+Gurobi 14.0 ILP & 24 / 0 / 33 & 28 / 7 / 22 & 28 / 7 / 22 & 4.00 $\to$ 4.80 $\to$ \textbf{3.24} & 24 \\
+IBM CPLEX MIP 22.2 & 23 / \textbf{3} / 31 & 26 / 7 / 24 & 28 / 7 / 22 & 8.93 $\to$ 3.70 $\to$ \textbf{0.97} & 22 \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{itemize}
+    \item Tổng hợp tất cả 8 cấu hình qua 3 chế độ đã giải quyết được \textbf{50 trên 64} bộ test hoạt động (35 SAT, 8 UNSAT từ bộ giải, 7 UNSAT từ precheck).
+\end{itemize}
+\end{frame}
+
+%--------------------------------------------------
+% Slide 21: Thực nghiệm 4 - Biểu đồ Phá đối xứng & Phân tích
+%--------------------------------------------------
+\begin{frame}{TN 4: Xu hướng khi bật Phá đối xứng}
+\begin{columns}[T]
+\begin{column}{0.56\textwidth}
+    \centering
+    \includesafeimage[width=\textwidth]{bar_symmetry_breaking.pdf}
+\end{column}
+\begin{column}{0.42\textwidth}
+    \footnotesize
+    \begin{itemize}\setlength{\itemsep}{3pt}
+        \item \textbf{Bước nhảy về UNSAT:} Chứng minh vô nghiệm tăng lên $7/8$ ở \texttt{sb1} trên mọi bộ giải, và CP-SAT giải nốt ca thứ 8 (\texttt{6-6-7}) trong 7.05~s ở \texttt{full}.
+        \item \textbf{Tăng tốc mạnh trên Order, CP và MIP:} Trung bình Order giảm 4.0--5.1$\times$, CP-SAT giảm 2.8$\times$, CPLEX CP giảm 3.7$\times$ ($2.11 \to 0.57$~s), còn CPLEX MIP giảm tới \textbf{9.2$\times$} ($8.93 \to 0.97$~s).
+        \item \textbf{Đánh đổi nhẹ ở SAT/CP:} Thêm ràng buộc tĩnh có thể làm đổi nhánh tìm kiếm gần ngưỡng timeout (như \texttt{6-5-5}).
+    \end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+%--------------------------------------------------
+% Slide 22: Các ca kích thước lớn & Kiểm chứng
+%--------------------------------------------------
+\begin{frame}{Các bộ test lớn và Kiểm chứng nghiệm}
+\small
+\begin{itemize}\setlength{\itemsep}{2pt}
+    \item \textbf{Ca hoạt động lớn nhất} (\texttt{19-10-2}, $n = 190$ người chơi, 2 tuần):
+    \begin{itemize}\setlength{\itemsep}{1pt}
+        \item SAT/Order ước lượng 6.48 triệu mệnh đề C3 nên bị chặn theo ngưỡng 5 triệu.
+        \item \textbf{CPLEX CP} giải nhanh nhất: chỉ \textbf{0.82~s} (\texttt{none}), 2.91~s (\texttt{sb1}) và 1.98~s (\texttt{full}).
+        \item \textbf{OR-Tools CP-SAT} giải trong 36.10~s (\texttt{none}) và 20.26~s (\texttt{sb1}).
+        \item \textbf{CPLEX MIP} và \textbf{Gurobi} lần lượt giải được trong \textbf{10.34~s} và 43.70~s (\texttt{full}).
+    \end{itemize}
+    \item \textbf{Hai ca cực lớn tắt trong suite chính} (\texttt{11-11-12}, $n=121$; \texttt{13-13-14}, $n=169$):
+    \begin{itemize}\setlength{\itemsep}{1pt}
+        \item Vượt xa ngưỡng 5 triệu mệnh đề CNF (ước lượng 31.6 triệu và 84.3 triệu mệnh đề C3).
+        \item CPLEX CP dựng xong 2 mô hình trong 0.30~s và 0.85~s (CP-SAT mất 1.29~s và 2.85~s) trước khi hết 60~s.
+    \end{itemize}
+    \item \textbf{Độ tin cậy 100\%:} Toàn bộ lịch SAT trả về ở mọi thử nghiệm đều vượt qua bộ kiểm chứng độc lập, không có sai lệch kết quả.
+\end{itemize}
+\end{frame}
+
+%==================================================
+\section{Kết luận}
+%==================================================
+
+%--------------------------------------------------
+% Slide 23: Kết luận & Hướng phát triển
+%--------------------------------------------------
+\begin{frame}{Kết luận và Hướng phát triển}
+\small
+\begin{itemize}\setlength{\itemsep}{3pt}
+    \item \textbf{Mã hóa C2:} NSC dùng ít biến phụ nhất, đạt trung vị nhanh nhất trên CaDiCaL và số ca giải cao nhất trong nhóm SAT trên Glucose (32 ca).
+    \item \textbf{Direct vs.\ Order:} SAT trực tiếp 3 chỉ số giải nhiều ca hơn (30 so với 20) và nhanh gấp 6.6$\times$ Order Encoding trên 20 ca chung.
+    \item \textbf{So sánh SAT, CP và ILP:} \textbf{CPLEX CP} đứng đầu độ phủ ở \texttt{none} (34 ca SAT, trung vị 0.10~s, $n=190$ trong 0.82~s); SAT mạnh ở các ca nhiều tuần sát $w_{\max}$; CP-SAT là bộ giải duy nhất chứng minh đủ 8/8 ca UNSAT ở \texttt{full}.
+    \item \textbf{Phá đối xứng:} \texttt{sb1} và \texttt{full} mở khóa chứng minh UNSAT ($3/8 \to 8/8$) và tăng tốc tới 3.7$\times$ cho CPLEX CP, 9.2$\times$ cho CPLEX MIP, quyết định 50/64 ca.
+    \item \textbf{Hướng phát triển:} Thử nghiệm chạy đa luồng, tăng giới hạn thời gian cho 14 ca còn mở và áp dụng phá đối xứng thứ tự từ điển giữa các tuần.
+\end{itemize}
+\end{frame}
+
+%--------------------------------------------------
+% Slide 24: Cảm ơn
+%--------------------------------------------------
+\begin{frame}{Cảm ơn}
+\vspace{1.8cm}
+\begin{center}
+{\Large Cảm ơn thầy và các bạn đã lắng nghe!}
+\end{center}
+
+\vfill
+{\raggedright\scriptsize
+Nhóm xin cảm ơn TS.\ Tô Văn Khánh đã hướng dẫn và cung cấp tài liệu tham khảo về bài toán Social Golfer và phương pháp mã hóa SAT\textsuperscript{1}.\par
+\vspace{3pt}
+\rule{0.48\textwidth}{0.4pt}\par
+\vspace{2pt}
+\textit{\textsuperscript{1}Kieu, T.\ V., Nguyen, N.\ T., and To, K.\ V.\ (2026). ``An Efficient SAT Encoding for Solving the Social Golfer Problem,'' RAIRO: Operations Research, 60(1), 173--199.}\par}
+\end{frame}
+
+\end{document}

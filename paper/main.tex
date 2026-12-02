@@ -2,6 +2,7 @@
 
 \usepackage[numbers]{natbib}
 \usepackage[shortlabels]{enumitem}
+\usepackage{longtable}
 
 \ExplSyntaxOn
 \RenewDocumentCommand \emailauthor { m m }
@@ -37,7 +38,7 @@
   \skip_set:Nn \l_tbl_belowtbl_skip { 3pt }
 }
 
-% Fix bug in cas-common.sty where \l_keys_key_tl is empty in modern expl3
+% Fix cas-common.sty option handling under modern expl3
 \keys_define:nn { cas / fig }
 {
   unknown .code:n =
@@ -84,7 +85,7 @@
     \IfFileExists{figs/#2}{\includegraphics[#1]{figs/#2}}{%
     \IfFileExists{#2}{\includegraphics[#1]{#2}}{%
     \IfFileExists{../paper/figures/#2}{\includegraphics[#1]{../paper/figures/#2}}{%
-    \fbox{\parbox[c][3.2cm][c]{0.92\linewidth}{\centering \textbf{Figure Asset} \\[0.1cm] \texttt{\detokenize{#2}} \\[0.1cm] \footnotesize(Generate via \texttt{benchmarks/plot\_cns.py} and upload to Overleaf)}}%
+    \fbox{\parbox[c][3.0cm][c]{0.9\linewidth}{\centering Missing figure asset: \texttt{\detokenize{#2}}}}%
     }}}}}%
 }
 
@@ -115,10 +116,10 @@
             city={Hanoi},
             country={Vietnam}}
 
-\cortext[1]{Equal contribution. Group report for Course INT3011E -- Advanced Topics in Computer Science. Student IDs: 24021470 (D. H. Hieu), 24021510 (P. V. Huong), 24021614 (N. M. Son). Supervisor: Dr. To Van Khanh.}
+\cortext[1]{Equal contribution. Group report for Course INT3011E: Advanced Topics in Computer Science. Student IDs: 24021470 (D. H. Hieu), 24021510 (P. V. Huong), 24021614 (N. M. Son). Supervisor: Dr. To Van Khanh.}
 
 \begin{abstract}
-The Social Golfer Problem (SGP) asks whether $n = gs$ players can be scheduled into $g$ groups of size $s$ over $w$ weeks so that no two players end up in the same group more than once. In this report, we implement and compare four exact solving approaches in a shared codebase: a three-index one-hot SAT encoding tested with four \textit{Exactly}-$s$ encodings---New Sequential Counter (NSC), Sequential Counter, Totalizer, and Cardinality Network---using CaDiCaL~1.5.3 and Glucose~4.1; a slot-based Order Encoding; a Constraint Programming (CP) model in Google OR-Tools CP-SAT; and an Integer Linear Programming (ILP) model solved with Gurobi~14.0. Alongside an initial 2-second SAT screening covering 528 instance--configuration combinations, we run a controlled single-thread, 60-second baseline without optional \texttt{SB1}/\texttt{SB2} (\texttt{SB=none}) over all 64 active reference instances (768 runs total), enforcing a 5{,}000{,}000-clause C3 lower-bound guard for CNF encodings and checking every returned schedule with an independent Universal Verifier. Across the 768 baseline runs, 330 reach verified SAT (covering 34 distinct instances), 84 are ruled UNSAT early by the theoretical partner bound, 20 hit the C3 clause guard, and 334 time out, with zero errors or status mismatches. Within 60\,s at \texttt{SB=none}, SAT \texttt{NSC}+Glucose solves the most instances (32, averaging 2.02\,s on the 30 instances also solved by \texttt{NSC}+CaDiCaL vs.\ 2.41\,s for CaDiCaL), OR-Tools CP-SAT solves 31 instances including \texttt{19-10-2} ($n=190$ in 36.10\,s), Gurobi ILP solves 24 instances, and Direct (NSC) achieves a $6.6\times$ lower mean runtime than Order Encoding across their 20 shared CaDiCaL cases (0.71\,s vs.\ 4.72\,s). We also run a 768-run symmetry-breaking ablation (\texttt{sb1} and \texttt{full}, 384 runs each) across six representative configurations and standalone CP-SAT runs on the two disabled instances with the largest estimated C3 clause counts (\texttt{11-11-12} and \texttt{13-13-14}). Within 60\,s, enabling \texttt{sb1} lets all six tested configurations prove 7 of the 8 remaining non-precheck UNSAT instances and speeds up Order Encoding by $3.1\times$--$4.8\times$. Under \texttt{full}, Order Encoding reaches $4.0\times$--$5.1\times$ speedups and solves up to $n=120$ (\texttt{15-8-2}), while CP-SAT proves all 8 non-precheck UNSAT instances, speeds up by $2.8\times$, and decides 47/64 active instances on its own (combining all tested configurations decides 50/64 active instances); on \texttt{11-11-12} and \texttt{13-13-14}, CP-SAT builds the models in 1.29\,s and 2.85\,s before reaching the configured 60\,s solve limit.
+The Social Golfer Problem asks whether players can be partitioned into equal-sized groups over several weeks so that no two players share a group more than once. We implement and compare four exact solving methods on benchmark instances from CSPLib and Kieu et al.: a direct three-index SAT encoding with four group-size cardinality encodings (New Sequential Counter, Sequential Counter, Totalizer, and Cardinality Network) using CaDiCaL and Glucose, a slot-based Order Encoding, a Constraint Programming formulation solved with OR-Tools CP-SAT and IBM CPLEX CP Optimizer, and an Integer Linear Programming formulation solved with Gurobi and IBM CPLEX MIP, alongside first-week and cross-week static symmetry breaking. Among the group-size encodings, the New Sequential Counter performs better overall. Direct SAT solves more instances and runs faster than Order Encoding on common cases. Without symmetry breaking, IBM CPLEX CP Optimizer solves the most instances and scales to large player counts, while SAT remains strong on dense multi-week instances and IBM CPLEX MIP already proves unsatisfiability on several cases. Static symmetry breaking enables unsatisfiability proofs across all solvers and accelerates Order Encoding, Constraint Programming, and Integer Linear Programming.
 \end{abstract}
 
 \begin{keywords}
@@ -130,175 +131,144 @@ Social Golfer Problem \sep SAT encoding \sep Cardinality constraints \sep New Se
 \section{Introduction}
 \label{sec:introduction}
 
-Timetabling and grouping problems appear often in discrete mathematics, operations research, and automated reasoning \cite{colbourn2006handbook,biere2021handbook}. Among them, the \textbf{Social Golfer Problem (SGP)}---listed as \textbf{CSPLib problem~010} \cite{harvey2001csplib}---is a well-known benchmark for testing exact constraint solvers. Given $g$ groups of $p$ players each (so $n = g \times p$ golfers in total) and $w$ weeks, the decision problem asks whether we can assign every player to one group each week so that no two players share a group more than once across all $w$ weeks. Whether this general decision problem (with no preassigned players) is in P or NP-complete is still open, whereas the completion version starting from a partial schedule is known to be NP-complete~\cite{triska2012tme,verplancke2026}.
+Timetabling and grouping problems arise frequently in discrete mathematics, operations research, and automated reasoning \cite{colbourn2006handbook,biere2021handbook}. Among them, the Social Golfer Problem (SGP), listed as CSPLib problem~010 \cite{harvey2001csplib}, is a standard benchmark for comparing exact constraint solvers. Given $g$ groups of $s$ players each (so $n = g \times s$ players in total) and $w$ weeks, the decision problem asks whether every player can be assigned to one group each week so that no two players share a group more than once across all $w$ weeks. Whether this general decision problem is in P or NP-complete remains open, whereas the completion problem starting from a partial schedule is known to be NP-complete \cite{triska2012tme,verplancke2026}.
 
-The SGP has a large search space and many symmetric schedules~\cite{harvey2005molr,triska2012tme}.
-There are $A = \frac{(g \times p)!}{(p!)^g\,g!}$ ways to partition
-$n = g \times p$ players into $g$ unlabeled groups of size $p$ in one week.
-Choosing a partition independently for each of the $w$ ordered weeks gives
-$A^w$ candidate schedules before imposing unique pairings (C3).
-Symmetry-breaking constraints can reduce the number of equivalent assignments
-a solver explores~\cite{walsh2006symmetry}.
+The SGP has a very large search space with many symmetric schedules \cite{harvey2005molr,triska2012tme}. There are
+\[
+A = \frac{(g \times s)!}{(s!)^g\,g!}
+\]
+ways to partition $n = g \times s$ players into $g$ unlabeled groups of size $s$ in a single week, giving $A^w$ candidate schedules over $w$ weeks before checking repeated pairs. Symmetry-breaking constraints can remove many equivalent schedules from the search \cite{walsh2006symmetry}. In addition to being a benchmark problem, the SGP models practical tasks in sports tournament scheduling \cite{briskorn2008sports,henz2001basketball}, balanced experimental block designs \cite{colbourn2006handbook,stinson2004designs,montgomery2017design}, exam invigilator assignment \cite{triska2012tme,verplancke2026}, and tournament table seating \cite{lester2021mahjong}.
 
-Besides being a classic benchmark, the SGP also captures practical scheduling tasks. In sports scheduling, it helps generate balanced tournament matchups and round-robin fixtures \cite{briskorn2008sports,henz2001basketball}. In experimental design, it balances how treatments are grouped into blocks to reduce bias \cite{colbourn2006handbook,stinson2004designs,montgomery2017design}. Similar grouping rules also show up when scheduling exam invigilators or rotating group assignments \cite{verplancke2026,triska2012tme} and assigning tables in competitive mahjong tournaments \cite{lester2021mahjong}.
+\paragraph{Related work.}
+Exact and heuristic methods for the SGP follow four main directions. Constraint Programming (CP) models use integer variables, global constraints such as \texttt{AllDifferent}, and static or dynamic symmetry breaking \cite{harvey2005molr,azevedo2006dynamic,liu2019sgp,ortools}. Integer and Mixed-Integer Linear Programming (ILP/MIP) formulations use binary player-group-week variables and linearize pairwise co-occurrence conditions, as illustrated in the GAMS model library \cite{gams-sgolfer}. Metaheuristics and local search, such as tabu search and memetic algorithms \cite{cotta2006memetic,dotu2007local}, find schedules on large inputs but cannot prove unsatisfiability (UNSAT). Boolean Satisfiability (SAT) methods translate the problem into Conjunctive Normal Form (CNF) for CDCL solvers, evolving from four-index Direct Encoding \cite{gent2005sat} and Triska-Musliu Encoding \cite{triska2012tme} to Set Constraint Encoding \cite{lardeux2015sce} and the compact three-index New SAT Encoding (NSE) with the New Sequential Counter (NSC) \cite{kieu2025nse}. Order Encoding \cite{tamura2009order} offers an alternative SAT representation for integer variables, though it has received less empirical testing on the SGP against three-index encodings.
 
-Previous work on the SGP generally falls into four main approaches:
+In this report, we implement and evaluate four exact approaches under a shared experimental setup. Our main contributions are:
 \begin{itemize}[noitemsep]
-    \item \textbf{Constraint Programming (CP)}: Uses integer variables, global constraints such as \texttt{AllDifferent}, and static or dynamic symmetry breaking \cite{harvey2005molr,azevedo2006dynamic,liu2019sgp,ortools}.
-    \item \textbf{Integer and Mixed-Integer Linear Programming (ILP/MIP)}: Uses
-    binary variables for player-group-week assignments and linearizes the
-    indicators of pairwise meetings. The GAMS model library illustrates this
-    approach for the variant that minimizes repeated meetings~\cite{gams-sgolfer}.
-    \item \textbf{Metaheuristics and Local Search}: Applies methods like tabu search or memetic algorithms to find schedules quickly on large inputs \cite{cotta2006memetic,dotu2007local}, though these incomplete methods cannot prove unsatisfiability (UNSAT).
-    \item \textbf{Boolean Satisfiability (SAT)}: Converts the SGP into Conjunctive Normal Form (CNF) for CDCL solvers, moving from four-index Direct Encoding (DE) \cite{gent2005sat} and Triska--Musliu Encoding (TME) \cite{triska2012tme} to Set Constraint Encoding (SCE) \cite{lardeux2015sce} and the more compact three-index New SAT Encoding (NSE) with the New Sequential Counter (NSC) \cite{kieu2025nse}.
+    \item We compare four group-size cardinality encodings (NSC \cite{kieu2025nse}, Sequential Counter \cite{sinz2005towards}, Totalizer \cite{bailleux2003totalizer}, and Cardinality Network \cite{asin2009cardnet}) within the same three-index SAT model using CaDiCaL and Glucose.
+    \item We compare three-index direct SAT against slot-based Order Encoding \cite{tamura2009order}, and evaluate two levels of static symmetry breaking \cite{kieu2025nse} across SAT, Order Encoding, two CP solvers (OR-Tools CP-SAT and IBM CPLEX CP), and two ILP solvers (Gurobi and IBM CPLEX MIP).
+    \item We evaluate all exact methods on the benchmark suite of Kieu et al.\ \cite{kieu2025nse} under an identical single-thread 60-second time limit, checking every solution with an independent verifier.
 \end{itemize}
 
-In standard SGP notation, instances are written as $g\text{-}p\text{-}w$ (groups, players per group, weeks). In our codebase and API, we write $(w, g, s)$ with group size $s = p$ and $n = g \times s$; for example, the small instance \texttt{2-2-3} corresponds to $\text{SGP}(w=3, g=2, s=2)$.
+The remainder of the report is organized as follows. Section~\ref{sec:formulation} defines the SGP and states its notation and theoretical bound. Section~\ref{sec:baselines} describes the CP and ILP models. Section~\ref{sec:sat_approach} presents the direct SAT encoding, the four group-size encodings, Order Encoding, and static symmetry breaking. Section~\ref{sec:experiments} reports the experimental setup and results, and Section~\ref{sec:conclusion} concludes the report.
 
-In this report, we design, implement, and compare SAT, Order Encoding, CP-SAT, and ILP solvers on the SGP under a shared test suite. Our main contributions are:
-\begin{enumerate}[label=(\arabic*),noitemsep]
-    \item \textbf{Comparing C2 Cardinality Encodings}: Keeping the three-index one-hot SAT variables with fixed group-assignment (C1) and unique-pairing (C3) clauses, we test four Group Size (C2) encodings---NSC \cite{kieu2025nse}, Sequential Counter \cite{sinz2005towards}, Totalizer \cite{bailleux2003totalizer}, and Cardinality Network \cite{asin2009cardnet}---on CaDiCaL~1.5.3 and Glucose~4.1, covering both formula sizes/2-second screening and a full 60-second benchmark.
-    \item \textbf{Direct vs.\ Order Encoding and Symmetry-Breaking Ablation}: We compare three-index Direct SAT against slot-based Order Encoding~\cite{tamura2009order} under \texttt{SB=none}, and run a 768-run ablation contrasting \texttt{SB=none}, \texttt{sb1}, and \texttt{full} (\texttt{SB1}+\texttt{SB2})~\cite{kieu2025nse} across representative SAT, Order, CP-SAT, and ILP solvers.
-    \item \textbf{Cross-Paradigm Comparison and Large-Scale Check}: We test the SAT encodings alongside Google OR-Tools CP-SAT (\texttt{AllDifferent}, \texttt{Inverse}, \texttt{AtMostOne}) and Gurobi~14.0 ILP under an identical single-thread, 60-second limit across 64 active instances, plus standalone CP-SAT runs on the two disabled instances with the largest estimated C3 clause counts (\texttt{11-11-12} and \texttt{13-13-14}).
-    \item \textbf{Shared Reproducible Pipeline}: We build a common CLI (\texttt{main.py}), DIMACS CNF exporter, partner-bound precheck, standalone Universal Verifier (\texttt{src/\allowbreak verifier.py}), CSV~v1 benchmark runner (\texttt{benchmarks/\allowbreak run\_\allowbreak all.py}), and CNSPlots visualization script (\texttt{benchmarks/\allowbreak plot\_\allowbreak cns.py}).
-\end{enumerate}
-
-The rest of this report is organized as follows. Section~\ref{sec:formulation} defines the SGP, states the partner bound, and describes the CP and ILP models. Section~\ref{sec:sat_approach} covers the three-index SAT model, the four \textit{Exactly}-$s$ encodings, Order Encoding, symmetry breaking, and our verification pipeline. Section~\ref{sec:experiments} presents the experimental setup and benchmark results, and Section~\ref{sec:conclusion} summarizes our findings and future work.
-
-\section{Problem Formulation and Exact Baseline Paradigms}
+\section{Problem definition}
 \label{sec:formulation}
 
-\subsection{Formal Definition, Partner Bound, and Notation}
-\label{sec:problem_def}
+Let $P = \{0, 1, \ldots, n - 1\}$ be the set of $n = g \times s$ players, where $g \ge 1$ is the number of groups per week, $s \ge 1$ is the group size, and $w \ge 1$ is the number of weeks. Using zero-based indices for weeks $k \in \{0, \ldots, w - 1\}$ and groups $j \in \{0, \ldots, g - 1\}$, a valid schedule is a collection of subsets $\{G_{k,j} \subseteq P\}$ satisfying three constraints:
 
-Let $P = \{0, 1, \ldots, n - 1\}$ denote the set of $n = g \times s$ players, where $g \ge 1$ is the number of groups per week, $s \ge 1$ is the group size, and $w \ge 1$ is the number of weeks. Using zero-based indices for weeks $k \in \{0, \ldots, w - 1\}$ and groups $j \in \{0, \ldots, g - 1\}$, a valid SGP schedule is a collection of subsets $\{G_{k,j} \subseteq P\}$ satisfying three conditions:
-\begin{enumerate}[label=\textbf{(C\arabic*)},noitemsep]
-    \item \textbf{Unique Group Assignment}: In every week $k$, the groups partition $P$: $\bigcup_{j=0}^{g-1} G_{k,j} = P$ and $G_{k,j_1} \cap G_{k,j_2} = \emptyset$ for $j_1 \neq j_2$.
-    \item \textbf{Group Size}: Every group contains exactly $s$ players: $|G_{k,j}| = s$ for all $k \in \{0, \ldots, w - 1\}$ and $j \in \{0, \ldots, g - 1\}$.
-    \item \textbf{Unique Pairings (Social Constraint)}: No two distinct players meet more than once across the entire schedule: $|G_{k_1,j_1} \cap G_{k_2,j_2}| \le 1$ whenever $(k_1, j_1) \neq (k_2, j_2)$.
-\end{enumerate}
+\noindent\textbf{C1. Unique group assignment.} In every week $k$, every player belongs to exactly one group:
+$\bigcup_{j=0}^{g-1} G_{k,j} = P$ and $G_{k,j_1} \cap G_{k,j_2} = \emptyset$ for $j_1 \neq j_2$.
 
-\noindent\textbf{Theoretical Partner Bound:} When $s > 1$, each player meets $s - 1$ different teammates per week out of the $n - 1 = gs - 1$ other players. Because pairs cannot repeat, any valid schedule must satisfy:
+\noindent\textbf{C2. Group size.} Every group contains exactly $s$ players:
+$|G_{k,j}| = s$ for all $k \in \{0, \ldots, w - 1\}$ and $j \in \{0, \ldots, g - 1\}$.
+
+\noindent\textbf{C3. Unique pairings.} No two distinct players meet more than once across the schedule:
+$|G_{k_1,j_1} \cap G_{k_2,j_2}| \le 1$ whenever $(k_1, j_1) \neq (k_2, j_2)$.
+
+When $s > 1$, each player meets $s - 1$ distinct partners per week out of $n - 1 = gs - 1$ other players. Because pairs cannot repeat, any valid schedule must satisfy the partner bound:
 \begin{equation}
     w \le w_{\max} = \left\lfloor \frac{g s - 1}{s - 1} \right\rfloor \qquad (s > 1).
     \label{eq:partner_bound}
 \end{equation}
-When $s = 1$, each group has only one player, so there is no upper limit on $w$. Note that Equation~(\ref{eq:partner_bound}) is necessary but \emph{not sufficient}. For example, $\text{SGP}(w=2, g=2, s=3)$ satisfies $w = 2 \le \lfloor (6-1)/(3-1) \rfloor = 2$, yet it is still UNSAT because any 3-player group in week~2 must contain at least 2 players who were already together in week~1 (by the pigeonhole principle).
+When $s = 1$, there is no upper limit on $w$. Condition~\eqref{eq:partner_bound} is necessary but not sufficient. For example, $g = 2, s = 3, w = 2$ (written \texttt{2-3-2} in standard $g$-$s$-$w$ notation) satisfies $w = 2 \le \lfloor 5/2 \rfloor = 2$, yet it is UNSAT because any 3-player group in week~2 must contain at least two players who already met in week~1.
 
 \begin{example}
-Consider the instance \texttt{2-2-3} ($g = 2$, $p = s = 2$, $w = 3$, so $n = 4$ players). In 1-based display notation, a valid schedule achieving $w = w_{\max} = 3$ is: Week~1: $\{1, 2\}, \{3, 4\}$; Week~2: $\{1, 3\}, \{2, 4\}$; Week~3: $\{1, 4\}, \{2, 3\}$.
+Consider instance \texttt{2-2-3} ($g = 2$, $s = 2$, $w = 3$, $n = 4$). Using one-based player labels, a valid schedule reaching $w = w_{\max} = 3$ is: Week~1: $\{1, 2\}, \{3, 4\}$; Week~2: $\{1, 3\}, \{2, 4\}$; Week~3: $\{1, 4\}, \{2, 3\}$.
 \end{example}
 
-Table~\ref{tab:notation_map} summarizes how the notation of Kieu et al.~\cite{kieu2025nse} maps to our implementation API.
+Table~\ref{tab:notation_map} summarizes the symbols used throughout the paper. Notice that standard benchmark labels are written in $g$-$s$-$w$ order (where $p = s$ in Kieu et al.~\cite{kieu2025nse}).
 
 \begin{table}[pos=!htb]
-\centering\footnotesize
-\setlength{\tabcolsep}{4pt}
-\renewcommand{\arraystretch}{0.85}
-\caption{Notation mapping between the reference SGP paper \cite{kieu2025nse} and our implementation API.}
+\centering\small
+\caption{Notation for the Social Golfer Problem.}
 \label{tab:notation_map}
-\begin{tabular}{lll}
+\begin{tabular}{ll}
 \toprule
-\textbf{Concept} & \textbf{Reference Paper \cite{kieu2025nse}} & \textbf{Project API / Code} \\
+Symbol & Meaning \\
 \midrule
-Instance label / signature & $(g, p, w)$ (e.g., \texttt{2-2-3}) & $(w, g, s)$ with $s = p$ (e.g., \texttt{solve\_sgp(3, 2, 2)}) \\
-Total players & $n = g \times p$ & $n = g \times s$ \\
-Player, group, week indices & $i \in \{1..n\},\ k \in \{1..g\},\ l \in \{1..w\}$ & $i \in \{0..n{-}1\},\ j \in \{0..g{-}1\},\ k \in \{0..w{-}1\}$ \\
-Group assignment variable & $G_{ikl} \in \{\text{TRUE}, \text{FALSE}\}$ & $\texttt{var}(i,j,k,g,w) = i\cdot g\cdot w + j\cdot w + k + 1$ \\
+$g, s, w$ & Number of groups, group size, and number of weeks (instance label $g$-$s$-$w$) \\
+$n$ & Total number of players, $n = g \times s$ \\
+$K, J, C$ & Index sets for weeks $\{0..w{-}1\}$, groups $\{0..g{-}1\}$, and group slots $\{0..s{-}1\}$ \\
+$P$ & Set of players ($\{0..n{-}1\}$ zero-based, or $\{1..n\}$ one-based) \\
+$G_{k,j}$ & Set of players assigned to group $j$ in week $k$ \\
+$w_{\max}$ & Theoretical upper bound on the number of weeks for $s > 1$ \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\subsection{Constraint Programming (CP) Formulation}
+\section{Baseline models}
+\label{sec:baselines}
+
+\subsection{Constraint programming (CP-SAT and CPLEX CP)}
 \label{sec:cp_formulation}
 
-In Constraint Programming \cite{harvey2005molr,ortools}, we model the SGP with integer variables and global constraints in \texttt{src/cp\_solver.py} using Google OR-Tools CP-SAT. Let $K = \{0, \ldots, w - 1\}$, $J = \{0, \ldots, g - 1\}$, $C = \{0, \ldots, s - 1\}$, and $P = \{0, \ldots, n - 1\}$.
-
-\noindent\textbf{Variables:}
+In Constraint Programming \cite{harvey2005molr,ortools,cplex}, we model the SGP using integer variables and global constraints evaluated identically on OR-Tools CP-SAT and IBM ILOG CPLEX CP Optimizer. Let $K = \{0, \ldots, w - 1\}$, $J = \{0, \ldots, g - 1\}$, $C = \{0, \ldots, s - 1\}$, and $P = \{0, \ldots, n - 1\}$. The model uses four groups of variables:
 \begin{itemize}[noitemsep]
-    \item $\text{slot}_{k,j,c} \in \{0, \ldots, n - 1\}$: the player assigned to slot $c \in C$ of group $j \in J$ in week $k \in K$.
-    \item $\text{pos}_{k,i} \in \{0, \ldots, n - 1\}$: the flattened slot index $j \cdot s + c$ occupied by player $i \in P$ in week $k \in K$.
-    \item $\text{group\_of}_{k,i} \in \{0, \ldots, g - 1\}$: the group index of player $i \in P$ in week $k \in K$.
-    \item $m_{i_1,i_2,k} \in \{0, 1\}$: a Boolean indicator equal to $1$ if and only if players $i_1 < i_2$ are in the same group in week $k$.
+    \item $\text{slot}_{k,j,c} \in P$: the player in slot $c \in C$ of group $j \in J$ in week $k \in K$.
+    \item $\text{pos}_{k,i} \in \{0, \ldots, n - 1\}$: the flattened slot index $j \cdot s + c$ of player $i \in P$ in week $k \in K$.
+    \item $\text{group\_of}_{k,i} \in J$: the group index of player $i \in P$ in week $k \in K$.
+    \item $m_{i_1,i_2,k} \in \{0, 1\}$: a Boolean variable equal to $1$ if and only if players $i_1 < i_2$ share a group in week $k$.
 \end{itemize}
 
-\noindent\textbf{Constraints:} Each group always holds $s$ slot variables, so (C2) is satisfied automatically. Within each week $k \in K$, we add:
+Because every group holds $s$ slots, C2 holds automatically. For each week $k \in K$, we post:
 \begin{align}
     \text{slot}_{k,j,c} &< \text{slot}_{k,j,c+1}
-      && j \in J,\ 0\le c<s-1, \label{eq:cp_order} \\
+      && j \in J,\ 0 \le c < s - 1, \label{eq:cp_order} \\
     &\texttt{AllDifferent}\big(\{\text{slot}_{k,j,c} : j \in J,\ c \in C\}\big)
       && \text{(C1)}, \label{eq:cp_alldiff} \\
-    &\texttt{Inverse}\big(\text{slot}_{k,\cdot,\cdot},\ \text{pos}_{k,\cdot}\big)
-      && \text{(Position channeling)}, \label{eq:cp_inverse} \\
+    &\texttt{Inverse}\big(\text{slot}_{k,\cdot,\cdot},\ \text{pos}_{k,\cdot}\big), \label{eq:cp_inverse} \\
     \text{group\_of}_{k,i} &= \lfloor \text{pos}_{k,i} / s \rfloor
       && i \in P. \label{eq:cp_div}
 \end{align}
-When $s = 1$, Equation~(\ref{eq:cp_div}) simply becomes $\text{group\_of}_{k,i} = \text{pos}_{k,i}$.
+When $s = 1$, \eqref{eq:cp_div} simplifies to $\text{group\_of}_{k,i} = \text{pos}_{k,i}$. Strict ordering~\eqref{eq:cp_order} removes equivalent permutations of players within each group.
 
-To enforce Unique Pairings (C3) when $w > 1$ and $s > 1$, instead of enumerating $O(w^2 g^2 n^2)$ combinations of player pairs, weeks, and groups, we track whether each pair meets in each week and add an \texttt{AtMostOne} constraint across weeks for every pair $0 \le i_1 < i_2 < n$:
+To enforce C3 when $w > 1$ and $s > 1$ without enumerating $O(w^2 g^2 n^2)$ group pairs, we link the meeting variables to $\text{group\_of}$ and enforce an \texttt{AtMostOne} constraint across weeks for each pair $0 \le i_1 < i_2 < n$:
 \begin{align}
     m_{i_1,i_2,k} = 1 &\iff \big(\text{group\_of}_{k,i_1} = \text{group\_of}_{k,i_2}\big) && \forall k \in K, \label{eq:cp_reify} \\
-    \sum_{k=0}^{w-1} m_{i_1,i_2,k} &\le 1 && \text{(\texttt{AddAtMostOne} across weeks)}. \label{eq:cp_social}
+    \sum_{k=0}^{w-1} m_{i_1,i_2,k} &\le 1. \label{eq:cp_social}
 \end{align}
-In total, the model uses $w n$ slot variables, $w n$ position variables, $w n$ group variables (for $s > 1$), and $w \binom{n}{2}$ meeting indicators when $w>1$ and $s>1$. If optional static symmetry breaking is enabled via \texttt{--sb}, we also fix the first week (\texttt{sb1}: $\text{slot}_{0,j,c} = j \cdot s + c$) and assign the first $\min(g, s)$ players to distinct groups in later weeks (\texttt{full}: $\text{group\_of}_{k,i} = i$ for $k \ge 1, 0 \le i < \min(g, s)$). Inside OR-Tools CP-SAT, \texttt{AllDifferent} narrows variable domains in each week, while built-in clause learning handles conflicts over the $m_{i_1,i_2,k}$ variables.
+In total, the model uses $w n$ slot variables, $w n$ position variables, $w n$ group variables (for $s > 1$), and $w \binom{n}{2}$ meeting variables. When static symmetry breaking is active, week~0 is fixed by $\text{slot}_{0,j,c} = j \cdot s + c$ (\texttt{sb1}), and for \texttt{full} we additionally set $\text{group\_of}_{k,i} = i$ for $k \ge 1$ and $0 \le i < \min(g, s)$.
 
-\subsection{Integer Linear Programming (ILP) Formulation}
+\subsection{Integer linear programming (Gurobi and CPLEX MIP)}
 \label{sec:ilp_formulation}
 
-% [TV3] The ILP description follows the implemented model in src/ilp_solver.py.
-In Integer Linear Programming \cite{gurobi}, the SGP is formulated using binary assignment variables $x_{i,j,k} \in \{0, 1\}$, where $x_{i,j,k} = 1$ if player $i \in P$ is assigned to group $j \in J$ in week $k \in K$, and $0$ otherwise. To linearize the quadratic co-occurrence condition $x_{i_1,j,k} \cdot x_{i_2,j,k}$, auxiliary continuous variables $y_{i_1,i_2,j,k} \in [0, 1]$ are introduced for each pair $0 \le i_1 < i_2 < n$, group $j \in J$, and week $k \in K$:
+In Integer Linear Programming \cite{gurobi,cplex}, solved using both Gurobi and IBM ILOG CPLEX MIP under the same formulation, the SGP uses binary assignment variables $x_{i,j,k} \in \{0, 1\}$, where $x_{i,j,k} = 1$ if player $i \in P$ is assigned to group $j \in J$ in week $k \in K$. To linearize the product $x_{i_1,j,k} \cdot x_{i_2,j,k}$ for C3, we introduce continuous variables $y_{i_1,i_2,j,k} \in [0, 1]$ for each pair $0 \le i_1 < i_2 < n$, group $j \in J$, and week $k \in K$:
 \begin{align}
     \text{find} \quad & x_{i,j,k} \in \{0, 1\},\ \ 0 \le y_{i_1,i_2,j,k} \le 1 \label{eq:ilp_vars} \\
     \text{s.t.} \quad & \sum_{j=0}^{g-1} x_{i,j,k} = 1 && \forall i \in P,\ k \in K \quad \text{(C1)}, \label{eq:ilp_c1} \\
                       & \sum_{i=0}^{n-1} x_{i,j,k} = s && \forall j \in J,\ k \in K \quad \text{(C2)}, \label{eq:ilp_c2} \\
                       & y_{i_1,i_2,j,k} \ge x_{i_1,j,k} + x_{i_2,j,k} - 1
-                          && i_1<i_2,\ j \in J,\ k \in K, \label{eq:ilp_lin}\\
+                          && i_1 < i_2,\ j \in J,\ k \in K, \label{eq:ilp_lin} \\
                       & y_{i_1,i_2,j,k} \le x_{i_1,j,k},\quad y_{i_1,i_2,j,k} \le x_{i_2,j,k}
-                          && i_1<i_2,\ j \in J,\ k \in K, \label{eq:ilp_lin_ub}\\
+                          && i_1 < i_2,\ j \in J,\ k \in K, \label{eq:ilp_lin_ub} \\
                       & \sum_{k=0}^{w-1} \sum_{j=0}^{g-1} y_{i_1,i_2,j,k} \le 1 && \forall i_1 < i_2 \quad \text{(C3)}. \label{eq:ilp_c3}
 \end{align}
-The model has no objective: Gurobi is asked only for a feasible schedule. The continuous auxiliary variables are exact for this formulation. Together with $0 \le y_{i_1,i_2,j,k} \le 1$, the three McCormick linearization inequalities~\eqref{eq:ilp_lin}--\eqref{eq:ilp_lin_ub} uniquely force $y_{i_1,i_2,j,k} = x_{i_1,j,k} x_{i_2,j,k} \in \{0, 1\}$ for every binary assignment $x \in \{0, 1\}^{ngw}$: inequality~\eqref{eq:ilp_lin} forces $y_{i_1,i_2,j,k}=1$ when both players share group $j$ in week $k$, while the upper bounds~\eqref{eq:ilp_lin_ub} force $y_{i_1,i_2,j,k}=0$ otherwise (and tighten the LP relaxation). Hence explicit integrality constraints on $y$ are unnecessary and the branch-and-cut search never branches on these variables.
+Since SGP is a feasibility problem, the objective function is set to zero. Together with $0 \le y_{i_1,i_2,j,k} \le 1$, the McCormick inequalities~\eqref{eq:ilp_lin}--\eqref{eq:ilp_lin_ub} force $y_{i_1,i_2,j,k} = x_{i_1,j,k} x_{i_2,j,k} \in \{0, 1\}$ whenever $x$ is binary: if both players share group $j$ in week $k$, \eqref{eq:ilp_lin} forces $y_{i_1,i_2,j,k} = 1$; otherwise, \eqref{eq:ilp_lin_ub} forces $y_{i_1,i_2,j,k} = 0$. Therefore, $y$ does not need to be declared as integer.
 
-\paragraph{Model size.} Without symmetry-breaking constraints, the model contains $ngw$ binary and $\binom{n}{2}gw$ continuous variables, and
+Without symmetry breaking, the ILP model has $ngw$ binary variables, $\binom{n}{2}gw$ continuous variables, and
 \begin{equation}
     C_{\mathrm{ILP}} = nw + gw + 3\binom{n}{2}gw + \binom{n}{2}
     \label{eq:ilp_size}
 \end{equation}
-linear constraints: the $nw$ assignment equalities~\eqref{eq:ilp_c1}, the $gw$ group-size equalities~\eqref{eq:ilp_c2}, the three McCormick inequalities~\eqref{eq:ilp_lin}--\eqref{eq:ilp_lin_ub} for every $y$, and the $\binom{n}{2}$ meeting constraints~\eqref{eq:ilp_c3}. For instance, \texttt{3-2-2} ($w=2$, $g=3$, $s=2$, $n=6$) gives $36$ binary variables, $90$ continuous variables, and $303$ constraints, which agrees with the model reported by Gurobi.
+linear constraints. Symmetry breaking adds unit equality constraints $x_{i,j,k} = 1$ for SB1 and SB2 directly to the model.
 
-\paragraph{Symmetry breaking.} The optional \texttt{--sb} modes add the unit constraints of Section~\ref{sec:symmetry_breaking} to the same model: \texttt{sb1} fixes the first week, and \texttt{full} also fixes the first $\min(g,s)$ players in later weeks. These rows are linear equalities $x_{i,j,k}=1$ and are counted separately from~\eqref{eq:ilp_size}.
-
-\paragraph{Precheck, statuses, and timing.} The partner bound~\eqref{eq:partner_bound} is evaluated before a model is built, so a bound-violating instance returns \texttt{UNSAT} without a Gurobi call. A single Gurobi environment is created with output disabled and reused; dual reductions are disabled so that an infeasible model receives a definitive \texttt{INFEASIBLE} status instead of \texttt{INF\_OR\_UNBD}. The time limit and the thread count are set on the model. An optimal solution is decoded and passed through the shared verifier. \texttt{INFEASIBLE} maps to \texttt{UNSAT}. At the solver time limit, the
-backend reports \texttt{SAT} for a verified incumbent, \texttt{TIMEOUT} if it
-has no incumbent, and \texttt{ERROR} if the verifier rejects the incumbent.
-A missing license or an exceeded size limit is reported as \texttt{UNAVAILABLE}. Model-construction time, Gurobi's reported solve time, process CPU time, and whole-run wall time are recorded separately.
-
-\section{SAT-Based Approaches}
+\section{SAT-based approaches}
 \label{sec:sat_approach}
 
-\subsection{Three-Index One-Hot Representation}
+\subsection{Direct three-index SAT encoding}
 \label{sec:sat_model}
 
-We use the player--group--week representation of the New SAT Encoding (NSE)~\cite{kieu2025nse}. The original four-index Direct Encoding (DE) also models positions within groups~\cite{gent2005sat}. In this study, \emph{direct} in the comparison with Order Encoding refers to the three-index assignment model.
-We use Boolean variables
+We adopt the three-index one-hot encoding of the New SAT Encoding (NSE)~\cite{kieu2025nse}, in contrast to the earlier four-index encoding~\cite{gent2005sat}. Using one-based indices $1 \le i \le n$, $1 \le j \le g$, and $1 \le t \le w$, we define primary Boolean variables
 \begin{equation}
  x_{i,j,t}=1
  \quad\Longleftrightarrow\quad
  \text{player $i$ belongs to group $j$ in week $t$},
  \label{eq:sgp-direct-variable}
 \end{equation}
-where $1\leq i\leq n$, $1\leq j\leq g$, and $1\leq t\leq w$.
-Thus the model contains $V_{\mathrm{primary}}=ngw$ primary variables.
-This subsection uses one-based indices; the Python API uses
-zero-based player, group, and week indices. For zero-based Python indices $(i_0,j_0,t_0)$,
-the DIMACS identifier is $\texttt{var}(i_0,j_0,t_0,g,w)=i_0 gw+j_0 w+t_0+1$. This bijection reserves identifiers
-$1,\ldots,ngw$ for primary variables. Auxiliary variables are allocated
-above this range, with a monotonically increasing identifier shared by
-successive cardinality constraints.
+giving $V_{\mathrm{primary}} = ngw$ primary variables.
 
-\paragraph{C1: one group per player and week.}
-Each player-week pair must select exactly one group. The implementation
-combines one at-least-one clause with the pairwise at-most-one clauses:
+\paragraph{C1 (one group per player and week).}
+Each player-week pair is assigned to at least one group and at most one group using pairwise clauses:
 \begin{align}
  &\bigvee_{j=1}^{g} x_{i,j,t},
  &&1\leq i\leq n,\quad 1\leq t\leq w,
@@ -307,70 +277,38 @@ combines one at-least-one clause with the pairwise at-most-one clauses:
  &&1\leq i\leq n,\quad 1\leq t\leq w,\quad 1\leq j<j'\leq g.
  \label{eq:sgp-c1-amo}
 \end{align}
-The pairwise choice is fixed in all four C2-ablation configurations. It
-introduces no auxiliary variables and emits exactly
-\begin{equation}
- C_1=nw\left(1+\binom{g}{2}\right)
- \label{eq:sgp-c1-size}
-\end{equation}
-clauses, including the unit at-least-one clauses when $g=1$.
+This introduces no auxiliary variables and generates $C_1 = nw\left(1+\binom{g}{2}\right)$ clauses.
 
-\paragraph{C2: fixed group size.}
-Every group contains exactly $s$ players:
+\paragraph{C2 (fixed group size).}
+Each group $j$ in week $t$ must contain exactly $s$ players:
 \begin{equation}
  \sum_{i=1}^{n}x_{i,j,t}=s,
  \qquad 1\leq j\leq g,\quad 1\leq t\leq w.
  \label{eq:sgp-c2}
 \end{equation}
-Each C2 constraint is an equality with target $s$. Section~\ref{sec:c2_encodings} describes the four
-alternative CNF representations of~\eqref{eq:sgp-c2}.
+Section~\ref{sec:c2_encodings} presents four CNF encodings for~\eqref{eq:sgp-c2}, while keeping C1 and C3 identical.
 
-\paragraph{C3: no repeated pair.}
-For each player pair $i<i'$, distinct weeks $t<t'$, and groups $j,j'$, we
-add the clause
+\paragraph{C3 (no repeated pair).}
+For each pair $i < i'$, distinct weeks $t < t'$, and groups $j, j'$ (possibly $j = j'$), we add
 \begin{equation}
  \neg x_{i,j,t}\lor\neg x_{i',j,t}\lor
  \neg x_{i,j',t'}\lor\neg x_{i',j',t'}.
  \label{eq:sgp-c3}
 \end{equation}
-The groups $j$ and $j'$ may coincide. A clause is violated precisely
-when the two players share a group in both selected weeks. Consequently,
-these clauses forbid every repeated meeting and allow pairs that never
-meet. They introduce no auxiliary variables and their exact count is
+A clause is falsified only if the two players share group $j$ in week $t$ and group $j'$ in week $t'$. There are no auxiliary variables in C3, and the exact clause count is
 \begin{equation}
  C_3=\binom{w}{2}g^2\binom{n}{2}.
  \label{eq:sgp-c3-size}
 \end{equation}
-The pairwise form is simple but grows quadratically in both the number
-of players and the number of weeks. Its cost must therefore be included
-when interpreting total CNF size.
+Any satisfying assignment of C1--C3 defines a valid schedule by reading the primary variables $x_{i,j,t}=1$, and any valid schedule extends to satisfy the cardinality auxiliary variables.
 
-\paragraph{Correctness and decoding.}
-For an assignment satisfying C1, each player has one group in each week.
-C2 gives all groups the required size, and C3 prevents repeated player
-pairs. Reading the true primary variables therefore produces a valid
-SGP schedule. Conversely, a valid schedule satisfies C1--C3, and each
-correct cardinality encoding admits an auxiliary extension of its C2
-assignments. Hence the conjunction is satisfiable exactly when a valid
-schedule exists. Decoding ignores auxiliary variables. The runner checks that the Boolean model satisfies the CNF, then verifies
-weekly coverage, group sizes and pair uniqueness in the decoded schedule.
-This semantic argument is distinct from the finite regression tests:
-exhaustive checks on small domains can reveal implementation errors but
-do not by themselves prove correctness for every parameter value.
-
-\subsection{Exactly-$s$ Cardinality Encodings for Group Size}
+\subsection{Cardinality encodings for group size}
 \label{sec:c2_encodings}
 
-For one fixed group and week, let $a_i=x_{i,j,t}$ and let $k=s$.
-We compare four implementations of $\sum_{i=1}^{n}a_i=k$: New
-Sequential Counter (\texttt{nsc}), Sequential Counter
-(\texttt{seqcounter}), Totalizer (\texttt{totalizer}), and Cardinality
-Network (\texttt{cardnetwrk}). These are four configurations of the same
-compact three-index model. We hold C1 and C3 fixed and vary only the CNF for C2.
+For a fixed group and week, write $a_i = x_{i,j,t}$ and $k = s$, so~\eqref{eq:sgp-c2} becomes $\sum_{i=1}^{n} a_i = k$. We compare four encodings of this constraint.
 
-\paragraph{New Sequential Counter.}
-The NSC implementation follows the counter clauses of
-Kieu et al.~\cite{kieu2025nse}. For $1\leq k<n$, it introduces
+\paragraph{New Sequential Counter (NSC).}
+Following Kieu et al.~\cite{kieu2025nse}, NSC introduces prefix threshold variables for $1 \le k < n$:
 \begin{equation}
  R_{i,h}\ \Longleftrightarrow\
  \sum_{u=1}^{i}a_u\geq h,
@@ -378,456 +316,153 @@ Kieu et al.~\cite{kieu2025nse}. For $1\leq k<n$, it introduces
  1\leq i\leq n-1,\quad 1\leq h\leq\min(i,k).
  \label{eq:nsc-meaning}
 \end{equation}
-The group and week indices on $R$ are omitted here; each group-week pair
-has its own auxiliary variables. The initialization clauses are
+The initialization and transition clauses are:
 \begin{align}
- &\neg a_i\lor R_{i,1}, &&1\leq i\leq n-1,
- \label{eq:nsc-init-one}\\
- &a_i\lor\neg R_{i,i}, &&1\leq i\leq k.
- \label{eq:nsc-init-diagonal}
-\end{align}
-For $2\leq i\leq n-1$, the update clauses are
-\begin{align}
+ &\neg a_i\lor R_{i,1} \quad (1\leq i\leq n-1),
+ && a_i\lor\neg R_{i,i} \quad (1\leq i\leq k),
+ \label{eq:nsc-init}\\
  &\neg R_{i-1,h}\lor R_{i,h},
- &&1\leq h\leq\min(i-1,k),
- \label{eq:nsc-forward}\\
- &\neg a_i\lor\neg R_{i-1,h-1}\lor R_{i,h},
- &&2\leq h\leq\min(i,k),
- \label{eq:nsc-increment}\\
+ && \neg a_i\lor\neg R_{i-1,h-1}\lor R_{i,h},
+ \label{eq:nsc-up}\\
  &a_i\lor R_{i-1,h}\lor\neg R_{i,h},
- &&1\leq h\leq\min(i-1,k),
- \label{eq:nsc-false-input}\\
- &R_{i-1,h-1}\lor\neg R_{i,h},
- &&2\leq h\leq\min(i,k).
- \label{eq:nsc-reverse}
+ && R_{i-1,h-1}\lor\neg R_{i,h},
+ \label{eq:nsc-down}
 \end{align}
-Together these clauses implement the threshold recurrence
-$R_{i,h}=R_{i-1,h}\lor(a_i\land R_{i-1,h-1})$, with the unavailable
-boundary thresholds interpreted as constants. The initialization handles
-those boundaries without allocating constant variables. Finally, the
-at-least-$k$ condition is represented by
-\begin{equation}
- (R_{n-1,k}\lor a_n)\land
- (R_{n-1,k}\lor R_{n-1,k-1}),
- \label{eq:nsc-lower-bound}
-\end{equation}
-where the second clause is omitted for $k=1$. The at-most-$k$ condition
-uses
-\begin{equation}
- \neg a_i\lor\neg R_{i-1,k},\qquad k+1\leq i\leq n.
+over $2 \le i \le n-1$, with $1 \le h \le \min(i-1, k)$ for the first clause of each pair and $2 \le h \le \min(i, k)$ for the second. The at-least-$k$ and at-most-$k$ bounds are enforced by
+\begin{align}
+ &(R_{n-1,k}\lor a_n)\land (R_{n-1,k}\lor R_{n-1,k-1}),
+ \label{eq:nsc-lower-bound}\\
+ &\neg a_i\lor\neg R_{i-1,k} \qquad (k+1\leq i\leq n),
  \label{eq:nsc-upper-bound}
-\end{equation}
-By the threshold meaning of $R$, \eqref{eq:nsc-lower-bound} states that
-at least $k$ inputs are true. If more than $k$ inputs were true, the
-$(k+1)$-st true input would violate~\eqref{eq:nsc-upper-bound}. Conversely,
-any assignment with exactly $k$ true inputs extends to the actual prefix
-thresholds and satisfies all these clauses. This establishes the required
-equisatisfiability with Exactly-$k$. The cases $k=0$ and $k=n$ are emitted
-as $n$ negative or positive unit clauses, respectively, without counters.
-
-The number of counter variables for a nondegenerate constraint is
+\end{align}
+where the second clause in~\eqref{eq:nsc-lower-bound} is omitted when $k=1$. Because $h \le \min(i,k)$ truncates impossible register cells, the number of auxiliary variables per constraint is
 \begin{equation}
- A(n,k)=\sum_{i=1}^{n-1}\min(i,k)
-       =\frac{k(2n-k-1)}{2}.
+ A(n,k)=\sum_{i=1}^{n-1}\min(i,k)=\frac{k(2n-k-1)}{2},
  \label{eq:nsc-aux-count}
 \end{equation}
-Counting every clause appended by the implementation, including clauses
-that could be removed by subsequent simplification, gives
-\begin{equation}
- C_{\mathrm{NSC}}(n,k)
- =4A(n,k)-2k+2+\begin{cases}0,&k=1,\\1,&k\geq2.\end{cases}
- \label{eq:nsc-clause-count}
-\end{equation}
-For example, the four update families contribute
-$2[A(n,k)-k]+2[A(n,k)-n+1]$ clauses. Adding the initialization and final
-conditions yields~\eqref{eq:nsc-clause-count}. These are counts of this
-implementation, rather than a claim that all formulations called NSC have
-the same size.
+and the number of clauses is $O(kn)$. The boundary cases $k=0$ and $k=n$ use $n$ unit clauses without counters.
 
-\paragraph{Distinguishing source summary and emitted counts.}
-Table~1 of Kieu et al.~\cite{kieu2025nse} lists the NSC clause expression
-$2nk+n-3k-k^2$, whereas explicit generation of its Eq.~(2)--(9), with
-the stated index ranges and CNF expansion of Eq.~(8), gives
-\eqref{eq:nsc-clause-count} in this implementation. These expressions
-are not identical: for $n=4$, $k=2$, both approaches to the auxiliary
-count give five variables, but the summary expression gives ten
-clauses and the explicit clause families emit nineteen. We report the
-emitted counts for all four encodings under the same counting convention.
+\paragraph{Sequential Counter, Totalizer, and Cardinality Network.}
+We also evaluate three standard encodings from PySAT:
+\begin{itemize}[noitemsep]
+    \item Sequential Counter \cite{sinz2005towards}: Uses a rectangular grid of prefix counters to enforce both upper and lower bounds ($\sum a_i \le k$ and $\sum \neg a_i \le n - k$). It keeps slightly more auxiliary variables than NSC on small $s$, while emitting slightly fewer clauses overall.
+    \item Totalizer \cite{bailleux2003totalizer}: Recursively merges unary counts in a balanced binary tree, relating child sums to parent thresholds. Because both bounds are encoded as separate trees for equality, auxiliary counts grow as $O(n \log n)$ and clauses as $O(n^2)$.
+    \item Cardinality Network \cite{asin2009cardnet}: Uses odd-even sorting and selection networks to isolate the $k$-th threshold. It has $O(n \log^2 n)$ asymptotic size, though network padding adds noticeable overhead on small and medium inputs.
+\end{itemize}
 
-\paragraph{Sequential Counter.}
-The sequential-counter family encodes a bound through prefix counters
-following Sinz~\cite{sinz2005towards}. We use PySAT's \texttt{seqcounter}
-implementation. The library source documents an irredundant variant,
-so the original rectangular-counter formula $k(n-1)$ is not substituted
-for the number actually generated~\cite{pysat-seqcounter-source}.
-
-\paragraph{Totalizer.}
-The Totalizer recursively combines unary representations of counts in a
-binary tree~\cite{bailleux2003totalizer}. A merge relates thresholds in the two
-children to thresholds in their parent. The project calls
-\texttt{CardEnc.equals} with \texttt{EncType.totalizer}; it does not
-share a counter tree between the lower and upper bounds.
-
-\paragraph{Cardinality Network.}
-Cardinality networks use comparator-based selection and merge structures
-to expose the output threshold needed by a cardinality
-bound~\cite{asin2009cardnet}. We select PySAT's \texttt{cardnetwrk} implementation.
-Its generated size includes padding variables and clauses required by
-the concrete network construction. Smaller CNF size alone does not imply
-shorter SAT solving time.
-
-\paragraph{Both sides of equality.}
-For a library encoder $e$, \texttt{CardEnc.equals}
-constructs both bounds~\cite{pysat-card-docs}:
-\begin{equation}
- \sum_i a_i\leq k
- \quad\land\quad
- \sum_i \neg a_i\leq n-k.
- \label{eq:equals-two-bounds}
-\end{equation}
-Let $a_e(n,q)$ and $c_e(n,q)$ denote the actual auxiliary-variable and
-clause counts of the selected library encoder for one AtMost-$q$
-constraint. With disjoint auxiliary identifiers, one Exactly-$k$
-constraint therefore contributes
-\begin{align}
- A_e(n,k)&=a_e(n,k)+a_e(n,n-k),
- \label{eq:equals-aux-count}\\
- C_e(n,k)&=c_e(n,k)+c_e(n,n-k).
- \label{eq:equals-clause-count}
-\end{align}
-The common shortcuts are $a_e(n,0)=a_e(n,n-1)=a_e(n,n)=0$ and
-$c_e(n,0)=n$, $c_e(n,n-1)=1$, $c_e(n,n)=0$, for $n\geq2$.
-For $n=1$, the $q=0$ and $q=n$ cases suffice. The project's explicit
-Exactly-$0$ and Exactly-$n$ shortcuts both use $n$ unit clauses.
+Table~\ref{tab:cardinality-complexity} summarizes the cost per C2 constraint. For the full three-index model without symmetry breaking, the total size is $V = ngw + gw A_e(n, s)$ variables and $C = C_1 + gw C_e(n, s) + C_3$ clauses, where $A_e$ and $C_e$ are the auxiliary variable and clause counts of encoding $e$.
 
 \begin{table}[pos=!htb]
- \centering
- \caption{Cost per group-week C2 constraint. All rows encode equality;
- bounds are for emitted CNF before solver preprocessing. NSC formulas
- assume $1\leq k<n$. For the library rows, exact counts use
- \eqref{eq:equals-aux-count}--\eqref{eq:equals-clause-count}.}
+ \centering\small
+ \caption{Cost per group-week C2 equality constraint.}
  \label{tab:cardinality-complexity}
- \small
- \begin{tabular}{@{}lll@{}}
+ \begin{tabular}{@{}llll@{}}
   \toprule
-  Encoding & Auxiliary variables & Clauses \\
+  Encoding & Auxiliary variables & Clauses & Implementation \\
   \midrule
-  NSC & $A(n,k)=k(2n-k-1)/2$ & $4A(n,k)-2k+2+\mathbf{1}_{k\geq2}$ \\
-  Sequential Counter & $A_{\mathrm{SC}}(n,k)$ & $C_{\mathrm{SC}}(n,k)$ \\
-  Totalizer & $O(n\log n)$ & $O(n^2)$ \\
-  Cardinality Network & $O(n\log^2 n)$ & $O(n\log^2 n)$ \\
+  NSC \cite{kieu2025nse} & $k(2n-k-1)/2$ & $O(kn)$ & ours \\
+  Sequential Counter \cite{sinz2005towards} & $O(kn)$ & $O(kn)$ & PySAT \\
+  Totalizer \cite{bailleux2003totalizer} & $O(n\log n)$ & $O(n^2)$ & PySAT \\
+  Cardinality Network \cite{asin2009cardnet} & $O(n\log^2 n)$ & $O(n\log^2 n)$ & PySAT \\
   \bottomrule
  \end{tabular}
 \end{table}
 
-For PySAT's irredundant sequential-counter implementation, the exact
-nontrivial single-bound counts, for $1\leq q\leq n-2$, are
-\begin{equation}
- a_{\mathrm{SC}}(n,q)=q(n-q),\qquad
- c_{\mathrm{SC}}(n,q)=(n-q)(2q+1)-q,
- \label{eq:sc-implementation-count}
-\end{equation}
-which determine $A_{\mathrm{SC}}(n,k)$ and $C_{\mathrm{SC}}(n,k)$ in
-Table~\ref{tab:cardinality-complexity} via~\eqref{eq:equals-aux-count}--\eqref{eq:equals-clause-count}.
-They follow by counting the allocated counter cells and generated clauses
-in its nested loops~\cite{pysat-seqcounter-source}. The full unary
-Totalizer and the comparator-network recurrences justify the conservative
-worst-case bounds in Table~\ref{tab:cardinality-complexity}; the bounds
-allow both sides of~\eqref{eq:equals-two-bounds} and implementation
-padding~\cite{pysat-totalizer-source,pysat-network-source}. Bound-specific
-shortcuts can make small instances substantially smaller. Accordingly,
-we record the PySAT version and exact emitted variable and clause counts
-directly from \texttt{src/sat\_direct\_encoders.py} rather than using
-asymptotic estimates as measurements.
-
-For every fully constructed three-index SGP formula without extra
-symmetry clauses,
-the total counts are
-\begin{align}
- V_{\mathrm{SGP},e}&=ngw+gwA_e(n,s),
- \label{eq:sgp-total-vars}\\
- C_{\mathrm{SGP},e}&=nw\left(1+\binom{g}{2}\right)
-      +gwC_e(n,s)+\binom{w}{2}g^2\binom{n}{2}.
- \label{eq:sgp-total-clauses}
-\end{align}
-In these equations $A_e(n,s)$ and $C_e(n,s)$ are the per-C2 counts; for
-NSC with $s<n$ they are supplied by~\eqref{eq:nsc-aux-count} and
-\eqref{eq:nsc-clause-count}. When $s=n$, $A_e(n,s)=0$ and $C_e(n,s)=n$.
-The optional \texttt{symmetry\_clauses} argument to this encoder accepts
-only primary literals. The added clauses are counted separately.
-
-\subsection{Order Encoding}
+\subsection{Slot-based order encoding}
 \label{sec:order_encoding}
 
-Order Encoding \cite{tamura2009order} replaces the one-hot membership
-variables of Section~\ref{sec:sat_model} by an integer slot value and a
-unary representation of that value. The model is implemented in
-\path{src/order_encoder.py}; it is a slot-based model and shares the
-$(w,g,s)$ API, the partner-bound precheck, and the standalone verifier
-with the direct model.
-
-\paragraph{Variables.}
-Let $K=\{0,\ldots,w-1\}$, $J=\{0,\ldots,g-1\}$,
-$C=\{0,\ldots,s-1\}$, and $V=\{1,\ldots,n\}$ with $n=gs$. Each group has
-$s$ ordered slots. The integer variable $P_{k,j,c}\in V$ is the player
-in slot $c$ of group $j$ in week $k$. For $n>1$, it is represented by
-monotone Boolean variables
+Order Encoding \cite{tamura2009order} replaces one-hot membership variables with an integer variable for each group slot and represents its value with unary threshold literals. Let $K = \{0, \ldots, w - 1\}$, $J = \{0, \ldots, g - 1\}$, $C = \{0, \ldots, s - 1\}$, and $V = \{1, \ldots, n\}$. Let $P_{k,j,c} \in V$ denote the player in slot $c$ of group $j$ in week $k$. For $n > 1$, we introduce Boolean threshold variables
 \begin{equation}
  B_{k,j,c,v}\ \Longleftrightarrow\ (P_{k,j,c}\le v),
  \qquad 1\le v\le n-1.
  \label{eq:order-meaning}
 \end{equation}
-The value $n$ is represented by all $B_{k,j,c,v}$ false and the value
-$1$ by all of them true. The model contains $wgs(n-1)$ order variables;
-the case $n=1$ is trivial and emits no clauses.
-
-\paragraph{Order axiom.}
-Every threshold implies the next one:
-\begin{equation}
- \neg B_{k,j,c,v}\lor B_{k,j,c,v+1},
- \qquad 1\le v\le n-2.
- \label{eq:order-chain}
-\end{equation}
-These clauses enforce monotonicity across the thresholds of each slot.
-
-\paragraph{Strict slot order.}
-Within a group, slots are kept in increasing player order. For
-$X=P_{k,j,c}$ and $Y=P_{k,j,c+1}$ with $c<s-1$, the clauses
+Monotonicity across thresholds is enforced by $\neg B_{k,j,c,v}\lor B_{k,j,c,v+1}$ for $1 \le v \le n-2$. Within each group, slots are ordered strictly by player index ($P_{k,j,c} < P_{k,j,c+1}$), which removes all $(s!)^{gw}$ intra-group permutations:
 \begin{align}
  &\neg B_{k,j,c+1,1},\qquad B_{k,j,c,n-1}, \label{eq:order-strict-bounds}\\
  &\neg B_{k,j,c+1,v}\lor B_{k,j,c,v-1},
- \qquad 2\le v\le n-1 \label{eq:order-strict}
+ \qquad 2\le v\le n-1. \label{eq:order-strict}
 \end{align}
-encode $X<Y$: the first two clauses give $Y\ge 2$ and $X\le n-1$, and
-\eqref{eq:order-strict} encodes
-$(Y\le v)\Rightarrow(X\le v-1)$. Sorting the players of a group is
-always possible, so this canonical order does not remove solutions.
 
-\paragraph{Weekly assignment.}
-C2 holds by construction, because each group has exactly $s$ slots. For
-C1, every player must occupy exactly one slot in each week. The encoding
-counts, for each threshold $v$, how many slots satisfy
-$P_{k,j,c}\le v$:
+Group size (C2) holds automatically because each group has $s$ slots. To enforce weekly assignment (C1), every threshold $v \in \{1, \ldots, n-1\}$ must be satisfied by exactly $v$ slots in each week:
 \begin{equation}
  \sum_{j\in J}\sum_{c\in C} B_{k,j,c,v} = v,
- \qquad 1\le v\le n-1.
+ \qquad 1\le v\le n-1,
  \label{eq:order-alldiff}
 \end{equation}
-Each equality is compiled by PySAT's sequential counter
-(\texttt{CardEnc.equals} with \texttt{EncType.seqcounter}); these are the
-only auxiliary variables of the model. Let $c_v$ be the number of slots
-with value at most $v$. Equation~\eqref{eq:order-alldiff} states
-$c_v=v$, so $c_v-c_{v-1}=1$ for every $v$, with $c_0=0$ and $c_n=n$.
-Hence the $gs$ slots carry the values $1,\ldots,n$ exactly once, which
-is C1 for the week.
+which we compile using PySAT's sequential counter. Since this forces $c_v - c_{v-1} = 1$ for every $v$, the $n$ slots form a valid permutation of $\{1, \ldots, n\}$.
 
-\paragraph{Membership channeling.}
-C3 is expressed over membership indicators $e_{k,i,j}$, where
-player $i$ appearing in group $j$ in week $k$ forces $e_{k,i,j}=1$. The
-slot value implies membership:
-\begin{equation}
- P_{k,j,c}=i\ \longrightarrow\ e_{k,i,j}.
- \label{eq:order-channel}
-\end{equation}
-At the clause level this is
+To express C3, we add membership indicators $e_{k,i,j}$ linked in one direction from slot values ($P_{k,j,c} = i \to e_{k,i,j}$):
 \begin{align}
  &\neg B_{k,j,c,1}\lor e_{k,1,j}, \qquad
    B_{k,j,c,n-1}\lor e_{k,n,j}, \label{eq:order-channel-ends}\\
  &\neg B_{k,j,c,v}\lor B_{k,j,c,v-1}\lor e_{k,v,j},
    \qquad 2\le v\le n-1, \label{eq:order-channel-mid}
 \end{align}
-for the cases $i=1$, $i=n$, and $2\le i\le n-1$, respectively.
-Because slots increase strictly, slot $c$ can only hold values
-$c+1,\ldots,n-s+c+1$, so only those clauses are emitted. The implication
-is one-directional, which is sufficient: C3 uses $e$ only negatively,
-and every actual membership forces $e=1$, so unused indicators can
-always be set to $0$. The $e$ variables contribute $wng$ bits.
-
-\paragraph{No repeated pair.}
-For $i_1<i_2$, weeks $k_1<k_2$, and groups $j_1,j_2$ (which may
-coincide),
+linking each slot value $i$ to its membership indicator $e_{k,i,j}$. C3 is then identical in form to~\eqref{eq:sgp-c3} over the $e_{k,i,j}$ literals:
 \begin{equation}
  \neg e_{k_1,i_1,j_1}\lor\neg e_{k_1,i_2,j_1}\lor
  \neg e_{k_2,i_1,j_2}\lor\neg e_{k_2,i_2,j_2}.
  \label{eq:order-c3}
 \end{equation}
-The clause forbids exactly the case in which the two players share group
-$j_1$ in week $k_1$ and group $j_2$ in week $k_2$.
+Because C3 only uses $e_{k,i,j}$ negatively, one-directional channeling is sufficient and preserves all valid schedules. Note that compiling the $w(n-1)$ equality constraints in~\eqref{eq:order-alldiff} adds $O(w n^3)$ auxiliary variables and clauses.
 
-\paragraph{Size.}
-For $n>1$ and without symmetry clauses, the model uses
-\begin{equation}
- V_{\mathrm{ord}} = wgs(n-1)+wng
- \label{eq:order-vars}
-\end{equation}
-variables before the cardinality auxiliaries, and the non-cardinality clause groups
-contribute
-\begin{equation}
- C_{\mathrm{ord}} = wgs(n-2)+wg(s-1)n+wgs(n-s+1)
-   +\binom{w}{2}g^2\binom{n}{2}
- \label{eq:order-clauses}
-\end{equation}
-clauses from~\eqref{eq:order-chain}, \eqref{eq:order-strict-bounds}--\eqref{eq:order-strict}, the
-channeling clauses~\eqref{eq:order-channel-ends}--\eqref{eq:order-channel-mid}, and~\eqref{eq:order-c3}, respectively. In addition to $V_{\mathrm{ord}}$ and $C_{\mathrm{ord}}$, the
-$w(n-1)$ threshold equalities~\eqref{eq:order-alldiff} contribute $w\sum_{v=1}^{n-1} A_{\mathrm{SC}}(n,v)$ sequential-counter auxiliary variables and $w\sum_{v=1}^{n-1} C_{\mathrm{SC}}(n,v)$ cardinality clauses (following~\eqref{eq:equals-aux-count}--\eqref{eq:equals-clause-count} and~\eqref{eq:sc-implementation-count}) to the total emitted CNF; on large instances these sequential-counter clauses can even exceed $C_{\mathrm{ord}}$, so the implementation reports the measured totals directly rather than estimating them. For symmetry breaking (Section~\ref{sec:symmetry_breaking}), the \texttt{sb1} mode adds $gs(n-1)$ unit clauses, and \texttt{full} (\texttt{SB1}+\texttt{SB2}) appends $(w-1)(2\min(g,s)-1)$ further unit clauses when $w>1$ and $n>1$.
-
-\paragraph{Correctness and decoding.}
-Given \eqref{eq:order-chain}, the truth values of
-$B_{k,j,c,\cdot}$ define a unique value $P_{k,j,c}$: the smallest $v$
-with $B_{k,j,c,v}$ true, or $n$ when no threshold is true.
-Equation~\eqref{eq:order-alldiff} makes the values a permutation of $V$
-in each week and the strict-order clauses fix the slot order, so C1 and
-C2 hold. Equation~\eqref{eq:order-c3}, together with
-\eqref{eq:order-channel}, forbids repeated meetings. Conversely, any
-valid schedule becomes a model of the encoding after sorting each
-group, setting the thresholds, and setting $e$ on the memberships. The
-decoder therefore returns the schedule from the slot values, and the
-shared verifier checks C1--C3 again.
-
-\subsection{Symmetry Breaking Constraints}
+\subsection{Static symmetry breaking}
 \label{sec:symmetry_breaking}
 
-Every SGP instance is invariant under three families of label
-permutations: a global relabeling of players, an independent relabeling
-of groups within each week, and a permutation of the weeks. Isomorphic
-copies of the same schedule can dominate the search space, and a CDCL
-solver may explore many of them. Static symmetry breaking (SB) removes
-part of this redundancy with unit clauses over primary
-variables~\cite{kieu2025nse,walsh2006symmetry}. The implementation in
-\path{src/symmetry.py} generates these clauses for the SAT encoders; the
-CP-SAT and ILP models add the same restrictions directly.
+Every SGP instance is invariant under player relabeling, independent group relabeling within each week, and week permutations \cite{walsh2006symmetry,kieu2025nse}. We test three static symmetry-breaking settings: no symmetry breaking (\texttt{none}), first-week fixing (\texttt{sb1}), and combined symmetry breaking (\texttt{full} = \texttt{sb1} + \texttt{SB2}).
 
-\paragraph{SB1: canonical first week.}
-For $j\in\{1,\ldots,g\}$ and $c\in\{1,\ldots,s\}$,
+\paragraph{SB1 (fixed first week).}
+For $j \in \{1, \ldots, g\}$ and $c \in \{1, \ldots, s\}$, week~1 assigns players sequentially into consecutive blocks:
 \begin{equation}
  x_{(j-1)s+c,\,j,\,1}=1.
  \label{eq:sb1}
 \end{equation}
-Week~1 is partitioned into the consecutive blocks
-$\{1,\ldots,s\}$, $\{s+1,\ldots,2s\}$, \ldots, and block $j$ is assigned
-to group $j$. Equation~\eqref{eq:sb1} uses $gs$ unit clauses and fixes
-the player and group labels of the first week.
+This adds $gs$ unit clauses. Given any valid schedule $S$, renaming the $s$ players of group $j$ in week~1 to $\{(j-1)s+1, \ldots, js\}$ across all weeks gives an isomorphic schedule satisfying~\eqref{eq:sb1}.
 
-\paragraph{SB2: fixed players in later weeks.}
-For every week $2\le t\le w$ and every player $1\le i\le\min(g,s)$,
+\paragraph{SB2 (fixed leaders in later weeks).}
+For every week $2 \le t \le w$ and every player $1 \le i \le \min(g, s)$,
 \begin{equation}
  x_{i,i,t}=1.
  \label{eq:sb2}
 \end{equation}
-SB2 pins player $i$ to group $i$ in all weeks after the first and adds
-$(w-1)\min(g,s)$ unit clauses. The implementation offers three modes:
-\texttt{none} adds no SB clause, \texttt{sb1} adds \eqref{eq:sb1}, and
-\texttt{full} adds \eqref{eq:sb1} together with \eqref{eq:sb2}.
+After SB1, players $1, \ldots, \min(g, s)$ all share group~1 in week~1, so by C3 they must appear in distinct groups in every week $t \ge 2$. Permuting the group labels of each week $t \ge 2$ so that player $i$ lands in group $i$ preserves C1, C2, C3, and week~1. Thus \texttt{full} (\eqref{eq:sb1} and \eqref{eq:sb2}) preserves satisfiability while removing $(g!)^w$ and a large share of $n!$ symmetries.
 
-\paragraph{Preservation under SB1.}
-Let $S$ be a valid schedule with first-week groups $G_1,\ldots,G_g$.
-Define a player permutation $\pi$ that maps the $s$ players of $G_j$ to
-$\{(j-1)s+1,\ldots,js\}$, and apply $\pi$ to every week of $S$ while
-keeping the group labels. The image is a valid schedule, because a
-global player permutation preserves group sizes and meetings, and its
-first week is exactly the block partition required by \eqref{eq:sb1}.
-Hence SB1 removes only isomorphic copies, and appending \eqref{eq:sb1}
-cannot turn a satisfiable instance into UNSAT.
+All four models enforce SB1 and SB2 directly. Direct SAT adds~\eqref{eq:sb1} and~\eqref{eq:sb2} as unit clauses, while CP-SAT and Gurobi ILP fix the corresponding variables. In Order Encoding, \texttt{sb1} sets the threshold pattern of week~0 slots directly. For \texttt{SB2} in week $k \ge 1$, because players $1, \ldots, i-1$ are already pinned to groups $0, \ldots, i-2$, strict slot ordering~\eqref{eq:order-strict} forces player $i$ into the first slot $c=0$ of group $i-1$ ($P_{k,i-1,0} = i$), requiring at most two unit clauses ($\neg B_{k,i-1,0,i-1}$ and $B_{k,i-1,0,i}$) per pinned player and week.
 
-\paragraph{Preservation under SB1+SB2.}
-After \eqref{eq:sb1}, players $1,\ldots,\min(g,s)$ all belong to group
-1 in week~1, since $\min(g,s)\le s$. They meet in that week, so C3
-places them in pairwise distinct groups in every week $t\ge2$. For each
-such week, let $\sigma_t$ be a permutation of the group labels that maps
-the group of player $i$ to group $i$ for $i\le\min(g,s)$, and relabel
-the groups of week $t$ by $\sigma_t$. This leaves the first week, C1,
-C2, and the set of meetings unchanged, and produces $x_{i,i,t}=1$ for
-every required pair. Therefore every feasible schedule has a relabeled
-copy satisfying \eqref{eq:sb1} and \eqref{eq:sb2}, so \texttt{full}
-preserves satisfiability.
-
-\paragraph{Model-specific support.}
-For the direct encoder, SB clauses are appended as unit clauses and
-counted separately from the C2 encodings. CP-SAT adds
-\eqref{eq:sb1}--\eqref{eq:sb2} as domain constraints, and the ILP model
-adds the same rows as linear equalities. Order Encoding supports all
-three modes (\texttt{none}, \texttt{sb1}, and \texttt{full}).
-For \texttt{sb1}, the order model fixes the threshold pattern of week~0
-to the value $js+c+1$ in slot $c$ of group $j$, using the zero-based
-$j,c$ of Section~\ref{sec:order_encoding}; this is the slot-wise form of~\eqref{eq:sb1}.
-Although pinning an arbitrary player to a group in a slot model generally
-requires a disjunction over all $s$ slots, for the \texttt{SB2}
-prefix $i\in\{1,\ldots,\min(g,s)\}$ in week $k\ge 1$,
-\texttt{SB2} pins all smaller players $1,\ldots,i-1$ to groups
-$0,\ldots,i-2$, so C1 excludes them from group $i-1$ and strict slot
-ordering~\eqref{eq:order-strict-bounds}--\eqref{eq:order-strict} forces
-player $i$ into slot $c=0$ of group $i-1$ (i.e., $P_{k,i-1,0}=i$);
-consequently, \texttt{src/order\_encoder.py} implements \texttt{SB2} for
-\texttt{full} using at most two unit clauses per pinned player and week:
-$\neg B_{k,i-1,0,i-1}$ when $i\ge 2$, and $B_{k,i-1,0,i}$ when $i\le n-1$.
-
-\paragraph{Experimental use.}
-The benchmark driver keeps \texttt{sb=none} as the default and records
-the selected mode in the run metadata, so symmetry-breaking variants can
-be compared on the same instances and encoders.
-
-\subsection{Unified Solving Pipeline, DIMACS Export, and Universal Verification}
-\label{sec:pipeline}
-
-The CLI (\texttt{main.py}) and benchmark runner
-(\texttt{benchmarks/run\_all.py}) share four methods (\texttt{sat},
-\texttt{order}, \texttt{cp}, and \texttt{ilp}) and the CSV~v1 schema.
-The CLI writes CSV when requested, and the benchmark records its results in CSV.
-\begin{enumerate}[label=(\arabic*),noitemsep]
-    \item \textbf{Partner-Bound Precheck}: All four solvers first check Equation~\eqref{eq:partner_bound} when $s > 1$. If $w > w_{\max}$, the precheck returns \texttt{UNSAT} with
-    \texttt{backend\_type=precheck} before building a model. The CSV and the
-    CLI's text output label this result \texttt{UNSAT\_PRECHECK}.
-    \item \textbf{Model Construction \& DIMACS Export}: The SAT and Order solvers generate CNF formulas (with DIMACS file export supported via \texttt{--export-cnf} for \texttt{--method sat}), while CP-SAT and Gurobi build integer and linear models. Building time (\texttt{encode\_time\_seconds}), variable count (\texttt{num\_vars}), and clause or constraint count (\texttt{num\_clauses} / \texttt{num\_constraints}) are logged separately.
-    \item \textbf{Isolated Runs \& Timing}: In the 60-second benchmark, each attempted run has its own worker
-    process. It initializes solver libraries and, for ILP, the Gurobi
-    environment before the total time budget begins. The benchmark records
-    total wall time (\texttt{total\_time\_seconds}) and solver-reported or
-    measured solve time (\texttt{solver\_wall\_time\_seconds}) when available.
-    It saves results to a locked CSV~v1 file with a \texttt{.meta.json}
-    settings file.
-    \item \textbf{Universal Solution Verification}: Every \texttt{SAT} solution from any of the four solvers is converted to the 0-based format \texttt{schedule[week]}\allowbreak\texttt{[group]} and checked by \texttt{verify\_schedule} in \texttt{src/verifier.py}. The verifier confirms weekly coverage (C1), exact group size $s$ (C2), and unique pairs across all weeks (C3) in $O(w g s^2)$ time before setting \texttt{verified = True}.
-\end{enumerate}
-
-\section{Computational Experiments}
+\section{Experimental evaluation}
 \label{sec:experiments}
 
-\subsection{Benchmark Suite and Experimental Setup}
+\subsection{Benchmark instances}
 \label{sec:exp_setup}
 
-The source list contains 66 triples in the $g$-$p$-$w$ convention and
-records the status reported by Kieu et al.~\cite{kieu2025nse}.
-We use $s=p$ and pass the triples to the encoder as $(w,g,s)$.
-When a run makes a decision and the reference status is known, we
-cross-check the two. A timeout or a skipped run leaves the instance undecided
-for that configuration.
+We use the 66 standard SGP instances collected in Kieu et al.~\cite{kieu2025nse}, spanning $n \in [6, 190]$ players and $w \in [2, 14]$ weeks. The reference dataset includes 41 SAT instances, 15 UNSAT instances, and 10 instances with unknown status. We evaluate all 12 solver configurations on 64 active instances. The two remaining instances with the largest number of players and weeks together (\texttt{11-11-12} with $n=121$ and \texttt{13-13-14} with $n=169$) exceed memory limits for CNF formulas and are tested separately with CP-SAT.
 
-\paragraph{Four-Paradigm Benchmark Setup and Environment.}
-For our main comparison (\texttt{benchmarks/results.csv}), we test 64 active instances from \texttt{benchmarks/benchmark\_instances.csv}; the two instances with the largest estimated C3 clause counts, \texttt{11-11-12} ($n=121$) and \texttt{13-13-14} ($n=169$), are turned off in the shared suite for separate CP testing. Each active instance is run across 12 configurations (768 runs total): four SAT C2 encodings $\times$ two SAT solvers (CaDiCaL~1.5.3~\cite{cadical153} and Glucose~4.1~\cite{audemard2018glucose}), Order Encoding $\times$ the same two SAT solvers, Google OR-Tools CP-SAT~\cite{ortools}, and Gurobi ILP~\cite{gurobi}. All 768 runs share the same baseline saved in \texttt{results.csv.meta.json}: without optional \texttt{SB1}/\texttt{SB2} (\texttt{SB=none}), single-threaded execution (\texttt{num\_threads=1}), and a 60-second total time limit (\texttt{timeout\_scope=total}) covering model building, solving, decoding, and verification inside isolated worker processes (after library and Gurobi initialization). To avoid running out of memory on huge CNF files, \texttt{sat} and \texttt{order} skip instances where the C3 clause lower bound $\binom{n}{2}\binom{w}{2}g^2$ exceeds 5{,}000{,}000 clauses (\texttt{SKIPPED\_RESOURCE\_LIMIT}); this skips \texttt{9-9-10} (11{,}809{,}800 estimated C3 clauses) and \texttt{19-10-2} (6{,}481{,}755 estimated C3 clauses). All 768 baseline runs, the 768 extended symmetry-breaking runs (\path{benchmarks/results_sb1.csv} with 384 runs and \path{benchmarks/results_sb_full.csv} with 384 runs under the exact same 60-second single-thread protocol), and the standalone CP-SAT stress runs on \texttt{11-11-12} and \texttt{13-13-14} (\path{benchmarks/results_giant_cp.csv}, \texttt{sb=full}, 1 thread, 60\,s solver limit) were executed on an Acer Swift SF314-512 running Microsoft Windows~11 Home (Build~26300), 12th Gen Intel Core~i5-1240P (12 cores, 16 logical processors), and 16\,GB RAM (15.71\,GiB usable), using Python~3.12.10, PySAT~1.9.dev21~\cite{imms2018pysat}, OR-Tools~9.15.6755, Gurobi~14.0.0 (unrestricted Academic license), and CNSPlots~0.8.0.
+\subsection{Experimental setup and metrics}
 
-\subsection{Experiment 1: Ablation of C2 Exactly-$s$ Encodings}
+\paragraph{Environment.}
+All experiments are conducted on a single laptop running Windows~11 with a 12th Gen Intel Core i5-1240P processor and 8~GB of RAM. Every solver runs in single-threaded mode.
+
+\paragraph{Software.}
+The SAT and Order encoders are implemented in Python~3.12 with PySAT~1.9~\cite{imms2018pysat}, paired with CaDiCaL~1.5.3~\cite{cadical153} and Glucose~4.1~\cite{audemard2018glucose}. The CP and ILP baselines are OR-Tools CP-SAT~9.15~\cite{ortools}, Gurobi~14.0~\cite{gurobi}, and IBM ILOG CPLEX~22.2 (CP Optimizer and MIP)~\cite{cplex} under academic licenses.
+
+\paragraph{Time limit and precheck.}
+Every run has a 60-second total running time limit per instance, including model or formula generation and solving. Before constructing any model, Equation~\eqref{eq:partner_bound} is checked in $O(1)$ time; bound-violating instances are labeled precheck UNSAT immediately so that trivial arithmetic rejections are separated from solver-proved UNSAT. A SAT or Order Encoding run is skipped and counted as unsolved if the estimated C3 formula size exceeds 5 million clauses due to memory limits.
+
+\paragraph{Validation.}
+Every schedule returned as SAT is verified independently against C1, C2, and C3. Across all runs in our evaluation, zero errors occurred, every schedule passed verification, and every solved SAT or UNSAT result agreed with the reference status when known.
+
+\paragraph{Metrics.}
+We report the number of solved SAT instances, solver-proved UNSAT instances, precheck UNSAT counts, timeouts, and total running times. To compare solver speeds fairly without sample-size bias, paired mean and median total times are computed over the intersection of instances solved by all compared methods.
+
+\subsection{C2 cardinality encodings}
 \label{sec:exp1_c2}
 
-Before screening, we compared the four encodings with an independent
-partition enumerator on 29 small instances. The enumeration checks
-feasibility without building a CNF. Tests with Glucose agreed with its
-answers in all 232 combinations of instance, encoding, and first-week
-fixing. We also ran the common CLI with both backends on a feasible
-instance and an infeasible instance that passes the partner bound.
-All four encodings gave the expected decision in both cases.
-
-We first measured the full CNF generated by each encoder on four cases
-with no added symmetry clauses. Table~\ref{tab:tv2_sizes} reports auxiliary
-variables and all clauses before solver preprocessing, while
-Figure~\ref{fig:tv2_footprint} isolates the C2 clause footprint per
-group-week equality across the same four cases. NSC uses the fewest
-auxiliary variables in all four cases. Sequential Counter emits the
-fewest clauses in these cases because C1 and C3 are identical across
-encoders and its C2 contribution is smaller. The two size measures can
-therefore favor different encodings.
+Table~\ref{tab:tv2_sizes} shows measured formula sizes (auxiliary variables / total clauses) on four small instances without symmetry breaking. NSC uses the fewest auxiliary variables in every case, while Sequential Counter generates slightly fewer total clauses because C1 and C3 account for most of the total size.
 
 \begin{table}[pos=!htb]
 \centering\small
-\caption{Measured formula sizes before solver preprocessing. Each cell reports auxiliary variables / total clauses.}
+\caption{Measured formula sizes on four small instances.}
 \label{tab:tv2_sizes}
 \begin{tabular}{lrrrr}
 \toprule
@@ -841,320 +476,127 @@ Cardinality Network & 80 / 168 & 1{,}620 / 3{,}519 & 3{,}872 / 17{,}808 & 5{,}40
 \end{tabular}
 \end{table}
 
-\begin{figure}[pos=!htb]
-    \centering
-    \includesafeimage[width=0.74\textwidth]{tv2_c2_footprint.pdf}
-    \caption{C2 clauses per group-week equality in the four size examples,
-    plotted with CNSPlots~0.8.0. Instance labels are $g$-$p$-$w$.}
-    \label{fig:tv2_footprint}
-\end{figure}
-
-\paragraph{SAT screening protocol.}
-We considered each of the 66 source instances with four encodings and
-two backends (CaDiCaL~1.5.3~\cite{cadical153} and Glucose~4.1~\cite{audemard2018glucose}) through PySAT~1.9.dev21.
-The screen ran each configuration once in sequence, using the fixed
-generation order C1, C2, C3 and no added symmetry clauses.
-We set a 2-second wall budget on the worker and its solver process.
-This includes worker startup, CNF construction and serialization,
-solving, and verification. The caller's bookkeeping and timeout
-cleanup are outside this budget. To bound resource use, configurations
-with a C1+C3 lower estimate above 250{,}000 clauses were skipped.
-Instances ruled out by the partner bound use the precheck shortcut
-without constructing C1--C3. We record precheck UNSAT separately
-from solver UNSAT.
-
-\paragraph{Environment and results.}
-This early 2-second SAT-only pilot was run separately on a secondary machine prior to the unified 60-second four-paradigm benchmark in Section~\ref{sec:exp_setup}.
-The screen used Windows~10 (build 19045), Python~3.12.14,
-and an Intel Core i5-8400H processor (eight logical processors, 15.8~GiB
-RAM). The solver wrapper used its backend defaults. Table~\ref{tab:exp1_c2}
-reports all 528 instance--configuration combinations. The resource policy skipped
-264 configurations across 33 instances. Among the
-264 remaining configurations, 102 returned SAT with both model
-and schedule verified, 56 returned precheck UNSAT, and 106
-timed out. No backend returned UNSAT in this screen.
-The SAT decisions cover 15 distinct instances, with up to
-45 players. All 158 decided configurations agree
-with the known source status for their instance.
+Table~\ref{tab:c2-60s-outcomes} and Figure~\ref{fig:c2-benchmark-runtime} present the 60-second results of all four C2 encodings paired with CaDiCaL and Glucose across the 64 active instances without symmetry breaking. On CaDiCaL, all four encodings solve the same 30 instances up to $n = 153$ (\texttt{17-9-2}), and NSC attains the lowest median total time (0.846~s). On Glucose, NSC solves the most instances (32), while Sequential Counter achieves a slightly lower median (0.574~s vs.\ 0.590~s for NSC) on the 26 shared cases. Cardinality Network solves fewer instances with Glucose (26) due to larger auxiliary overhead. Overall, NSC provides the best balance of compact variable count and solver coverage, so we select it as the representative direct SAT encoding for the subsequent experiments.
 
 \begin{table}[pos=!htb]
 \centering\small
-\caption{SAT screening on the 66 source instances. Precheck denotes partner-bound UNSAT. The UNSAT column counts only decisions by a backend.}
-\label{tab:exp1_c2}
-\begin{tabular}{llrrrrr}
-\toprule
-Backend & C2 encoding & SAT & UNSAT & Precheck & Timeout & Skipped \\
-\midrule
-CaDiCaL & NSC & 13 & 0 & 7 & 13 & 33 \\
-CaDiCaL & SeqCounter & 13 & 0 & 7 & 13 & 33 \\
-CaDiCaL & Totalizer & 11 & 0 & 7 & 15 & 33 \\
-CaDiCaL & Cardinality Network & 10 & 0 & 7 & 16 & 33 \\
-\midrule
-Glucose & NSC & 15 & 0 & 7 & 11 & 33 \\
-Glucose & SeqCounter & 14 & 0 & 7 & 12 & 33 \\
-Glucose & Totalizer & 13 & 0 & 7 & 13 & 33 \\
-Glucose & Cardinality Network & 13 & 0 & 7 & 13 & 33 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\paragraph{Interpretation.}
-This screen measures coverage under the declared budget and resource
-policy. The instances reaching each solver and the short cutoff limit
-what can be inferred about relative performance. CNF size alone cannot
-predict search cost. The source study uses different encodings and
-symmetry settings, a different timing metric, and a much longer budget.
-We do not use its times as a baseline for speedups.
-
-\paragraph{60-second SAT benchmark protocol.}
-The shared benchmark enables 64 of the 66 source instances. The
-\texttt{11-11-12} and \texttt{13-13-14} instances are disabled in this
-configuration. For SAT we pair each instance with four C2 encodings
-and two PySAT backends, CaDiCaL~1.5.3~\cite{cadical153} and
-Glucose~4.1~\cite{audemard2018glucose}. We keep C1, C3, and the
-generation order fixed and add no symmetry clauses. The configuration
-records one thread, a 60-second total wall-time budget, and one result per
-configuration. The timer starts after benchmark-worker preparation and
-covers CNF construction, the nested SAT subprocess, and verification.
-The CSV separately records the backend's solve-only time when available.
-Although the metadata file itself omits host details, all runs used the hardware and package environment reported in Section~\ref{sec:exp_setup}.
-
-The partner-bound precheck runs before CNF construction. The benchmark
-also skips configurations with more than 5{,}000{,}000 estimated C3
-clauses, a lower bound on full CNF size. This affected both backends
-and all four encodings on \texttt{9-9-10} and \texttt{19-10-2}.
-
-\paragraph{Coverage and timings.}
-Table~\ref{tab:c2-60s-outcomes} summarizes the 512 SAT configurations. Among
-them, 240 passed model and schedule verification, 56 were ruled out
-by the partner bound, 200 timed out, and 16 were skipped. No backend returned
-UNSAT. All 296 decided configurations agree with their reference
-statuses. The SAT results cover 33 distinct instances, including
-\texttt{17-9-2} with 153 players. On that instance, both backends
-solved the Totalizer CNF with 4{,}269{,}414 clauses. C3 alone accounts
-for 3{,}360{,}492 clauses in each encoding. With Sequential Counter it
-accounts for about 94\% of the total.
-
-\begin{table}[pos=!htb]
-\centering\small
-\caption{Outcomes on 64 instances per backend and encoding. Precheck denotes partner-bound UNSAT. Median total wall time is computed on the cases solved by all four encodings for the given backend.}
+\caption{Outcomes of the four C2 encodings without symmetry breaking.}
 \label{tab:c2-60s-outcomes}
 \begin{tabular}{llrrrrr}
 \toprule
-Backend & C2 encoding & SAT & Precheck & Timeout & Skipped & Median (s) \\
+Backend & C2 encoding & SAT & Precheck & Timeout & Skipped & Shared median (s) \\
 \midrule
-CaDiCaL & NSC & 30 & 7 & 25 & 2 & 0.846 \\
+CaDiCaL & NSC & 30 & 7 & 25 & 2 & \textbf{0.846} \\
 CaDiCaL & SeqCounter & 30 & 7 & 25 & 2 & 1.016 \\
 CaDiCaL & Totalizer & 30 & 7 & 25 & 2 & 1.412 \\
 CaDiCaL & Cardinality Network & 30 & 7 & 25 & 2 & 1.352 \\
 \midrule
-Glucose & NSC & 32 & 7 & 23 & 2 & 0.590 \\
-Glucose & SeqCounter & 31 & 7 & 24 & 2 & 0.574 \\
+Glucose & NSC & \textbf{32} & 7 & 23 & 2 & 0.590 \\
+Glucose & SeqCounter & 31 & 7 & 24 & 2 & \textbf{0.574} \\
 Glucose & Totalizer & 31 & 7 & 24 & 2 & 0.659 \\
 Glucose & Cardinality Network & 26 & 7 & 29 & 2 & 0.713 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-All four encodings solved the same 30 instances with CaDiCaL and
-shared 26 solved instances with Glucose. NSC had the
-lowest median total time on the CaDiCaL set and the highest SAT count
-with Glucose. Sequential Counter had the lowest median total time on
-the Glucose set. Figure~\ref{fig:c2-benchmark-runtime} shows marked
-variation by instance size for CaDiCaL. At a fixed number of players,
-the group dimensions and the number of weeks can vary. These
-measurements describe a single run per configuration, conditional on the
-time and resource limits. The timing summaries cover only instances
-solved by all four encodings with the selected backend.
-
 \begin{figure}[pos=!htb]
     \centering
-    \includesafeimage[width=0.86\textwidth]{runtime_c2_encodings.pdf}
-    \caption{Mean total wall time by golfer count for the 30 instances
-    solved by all four C2 encodings with CaDiCaL (\texttt{SB=none}) over 17 distinct counts.
-    Counts $n\in\{15, 32, 36\}$ aggregate 6, 6, and 4 instances with different $(g,s,w)$ values, whereas sharp dips such as $n=28, 42, 45, 91$ correspond to single low-$w$ instances (\texttt{7-4-2}, \texttt{7-6-3}, \texttt{9-5-2}, \texttt{13-7-2}).}
+    \includesafeimage[width=0.84\textwidth]{runtime_c2_encodings.pdf}
+    \caption{Mean total running time of the four C2 encodings (CaDiCaL, \texttt{none}).}
     \label{fig:c2-benchmark-runtime}
 \end{figure}
 
-\paragraph{Runtime breakdown.}
-Figure~\ref{fig:c2-benchmark-breakdown} compares the three largest
-instances by player count for which CaDiCaL solved all four encodings
-and recorded complete phase timings. We subtract CNF construction and
-solve-only time from total wall time to obtain the remaining time.
-This includes CNF serialization and loading, startup of the SAT
-subprocess, and model and schedule verification.
+\subsection{Comparison of SAT, CP, and ILP}
+\label{sec:exp2_methods}
 
-On \texttt{17-9-2}, Sequential Counter emitted 3{,}578{,}670 clauses
-and took 27.33 seconds overall. NSC emitted 3{,}583{,}056 clauses and
-took 12.82 seconds. The solve phase accounts for most of the gap,
-with 15.11 seconds for Sequential Counter and 0.33 seconds for NSC.
-For NSC, the remaining time was 9.73 seconds, about 76\% of its total.
-
-\begin{figure}[pos=!htb]
-    \centering
-    \includesafeimage[width=0.92\textwidth]{runtime_c2_breakdown.pdf}
-    \caption{Runtime breakdown for four C2 encodings on the three
-    largest commonly solved CaDiCaL instances. Each bar is one run
-    with \texttt{SB=none} and a 60-second total budget.}
-    \label{fig:c2-benchmark-breakdown}
-\end{figure}
-
-\subsection{Experiment 2: Comparing SAT, CP-SAT, and ILP}
-\label{sec:exp2_paradigms}
-
-Across all 768 runs in the 60-second benchmark, 330 runs returned \texttt{SAT} with schedules verified by \texttt{src/\allowbreak verifier.py} (covering 34 distinct instances), 84 runs (7 instances) ended early via \texttt{UNSAT\_\allowbreak PRECHECK}, 20 CNF runs (2 instances) hit \texttt{SKIPPED\_\allowbreak RESOURCE\_\allowbreak LIMIT}, and 334 runs reached \texttt{TIMEOUT}, with zero errors (\texttt{ERROR=0}) and zero mismatches against the expected source statuses. Table~\ref{tab:overall_benchmark} summarizes all 12 configurations across the 64 active instances.
+Table~\ref{tab:overall_benchmark} summarizes all 14 configurations on the 64 active instances without symmetry breaking (where UN counts solver-proved UNSAT, Pre.\ counts partner-bound precheck, TO counts timeouts, Skip counts runs blocked by the 5M clause guard, and timing stats cover solved SAT instances), and Figure~\ref{fig:cactus_sat_cp_ilp} plots the cactus comparison across SAT (\texttt{NSC}+CaDiCaL), both CP solvers, and both ILP solvers. In SAT coverage, IBM CPLEX CP solves 34 instances (including \texttt{19-10-2} with $n=190$ in 0.82~s), \texttt{NSC}+Glucose solves 32, OR-Tools CP-SAT solves 31, \texttt{NSC}+CaDiCaL solves 30, Gurobi solves 24, and IBM CPLEX MIP solves 23. Notably, even without symmetry breaking, CPLEX MIP proves unsatisfiability on 3 non-precheck UNSAT instances (\texttt{5-8-3} in 28.35~s, \texttt{5-10-4} in 31.79~s, and \texttt{5-10-5} in 52.53~s), whereas all other 13 configurations prove none within 60~s.
 
 \begin{table}[pos=!htb]
 \centering\small
-\setlength{\tabcolsep}{4pt}
-\caption{Summary of all 12 solver configurations across 64 active SGP instances (\texttt{SB=none}, 1 thread, 60\,s total time limit). \textbf{Pre.} is partner-bound \texttt{UNSAT\_PRECHECK}, \textbf{TO} is \texttt{TIMEOUT}, and \textbf{Skip} is the 5M C3 clause guard. Mean, median, and max runtimes are over each row's own solved \texttt{SAT} subset (so rows with different SAT counts are not directly comparable without paired subsets; see Tables~\ref{tab:c2-60s-outcomes} and~\ref{tab:sb_ablation}).}
+\setlength{\tabcolsep}{3pt}
+\caption{Summary of all 14 configurations without symmetry breaking.}
 \label{tab:overall_benchmark}
-\begin{tabular}{lllrrrrrrrr}
+\begin{tabular}{lllrrrrrrrrr}
 \toprule
-\textbf{Method} & \textbf{Encoding} & \textbf{Solver} & \textbf{SAT} & \textbf{Pre.} & \textbf{TO} & \textbf{Skip} & \textbf{Mean (s)} & \textbf{Med.\ (s)} & \textbf{Max (s)} & \textbf{Max $n$} \\
+Method & Encoding & Solver & SAT & UN & Pre. & TO & Skip & Mean (s) & Med.\ (s) & Max (s) & Max $n$ \\
 \midrule
-SAT & NSC & CaDiCaL~1.5.3 & 30 & 7 & 25 & 2 & 2.41 & 0.85 & 16.18 & 153 \\
-SAT & NSC & Glucose~4.1 & \textbf{32} & 7 & 23 & 2 & 3.04 & 0.86 & 28.46 & 153 \\
-SAT & SeqCounter & CaDiCaL~1.5.3 & 30 & 7 & 25 & 2 & 3.98 & 1.02 & 27.33 & 153 \\
-SAT & SeqCounter & Glucose~4.1 & 31 & 7 & 24 & 2 & 3.14 & 0.87 & 19.88 & 153 \\
-SAT & Totalizer & CaDiCaL~1.5.3 & 30 & 7 & 25 & 2 & 3.21 & 1.41 & 14.82 & 153 \\
-SAT & Totalizer & Glucose~4.1 & 31 & 7 & 24 & 2 & 3.30 & 0.99 & 22.44 & 153 \\
-SAT & CardNet & CaDiCaL~1.5.3 & 30 & 7 & 25 & 2 & 3.90 & 1.35 & 23.13 & 153 \\
-SAT & CardNet & Glucose~4.1 & 26 & 7 & 29 & 2 & 3.13 & 0.71 & 41.13 & 91 \\
+SAT & NSC & CaDiCaL~1.5.3 & 30 & 0 & 7 & 25 & 2 & 2.41 & 0.85 & 16.18 & 153 \\
+SAT & NSC & Glucose~4.1 & 32 & 0 & 7 & 23 & 2 & 3.04 & 0.86 & 28.46 & 153 \\
+SAT & SeqCounter & CaDiCaL~1.5.3 & 30 & 0 & 7 & 25 & 2 & 3.98 & 1.02 & 27.33 & 153 \\
+SAT & SeqCounter & Glucose~4.1 & 31 & 0 & 7 & 24 & 2 & 3.14 & 0.87 & 19.88 & 153 \\
+SAT & Totalizer & CaDiCaL~1.5.3 & 30 & 0 & 7 & 25 & 2 & 3.21 & 1.41 & 14.82 & 153 \\
+SAT & Totalizer & Glucose~4.1 & 31 & 0 & 7 & 24 & 2 & 3.30 & 0.99 & 22.44 & 153 \\
+SAT & CardNet & CaDiCaL~1.5.3 & 30 & 0 & 7 & 25 & 2 & 3.90 & 1.35 & 23.13 & 153 \\
+SAT & CardNet & Glucose~4.1 & 26 & 0 & 7 & 29 & 2 & 3.13 & 0.71 & 41.13 & 91 \\
 \midrule
-Order & Order & CaDiCaL~1.5.3 & 20 & 7 & 35 & 2 & 4.72 & 0.87 & 41.04 & 66 \\
-Order & Order & Glucose~4.1 & 15 & 7 & 40 & 2 & 4.23 & 0.79 & 29.06 & 66 \\
-CP & --- & OR-Tools CP-SAT & 31 & 7 & 26 & 0 & 9.65 & 3.80 & 55.41 & \textbf{190} \\
-ILP & --- & Gurobi~14.0 & 24 & 7 & 33 & 0 & 4.00 & 1.09 & 43.67 & 153 \\
+Order & Order & CaDiCaL~1.5.3 & 20 & 0 & 7 & 35 & 2 & 4.72 & 0.87 & 41.04 & 66 \\
+Order & Order & Glucose~4.1 & 15 & 0 & 7 & 40 & 2 & 4.23 & 0.79 & 29.06 & 66 \\
+CP & - & OR-Tools CP-SAT & 31 & 0 & 7 & 26 & 0 & 9.65 & 3.80 & 55.41 & \textbf{190} \\
+CP & - & IBM CPLEX CP~22.2 & \textbf{34} & 0 & 7 & 23 & 0 & 3.89 & \textbf{0.10} & 52.96 & \textbf{190} \\
+ILP & - & Gurobi~14.0 & 24 & 0 & 7 & 33 & 0 & 4.00 & 1.09 & 43.67 & 153 \\
+ILP & - & IBM CPLEX MIP~22.2 & 23 & \textbf{3} & 7 & 31 & 0 & 9.91 & 0.16 & 47.21 & 120 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-The means and medians in Table~\ref{tab:overall_benchmark} use each solver
-configuration's own solved set. For example, \texttt{CardNet}+Glucose has a
-median of 0.713\,s over the 26 instances it solved. On those same 26 instances,
-the other three Glucose encodings have lower medians of 0.574--0.659\,s
-(Table~\ref{tab:c2-60s-outcomes}). On the 30 instances that both
-\texttt{NSC}+Glucose and \texttt{NSC}+CaDiCaL solve, their means are 2.02\,s
-and 2.41\,s, and their medians are 0.75\,s and 0.85\,s, respectively. The
-mean for \texttt{NSC}+Glucose rises to 3.04\,s when its solved set also includes
-\texttt{8-3-10} (28.46\,s) and \texttt{6-5-5} (8.09\,s).
-
-Figure~\ref{fig:cactus_sat_cp_ilp} compares representative SAT (\texttt{NSC} with CaDiCaL~1.5.3), CP (OR-Tools CP-SAT), and ILP (Gurobi~14.0) runs over the 55 shared attempted instances (excluding the 7 partner-bound prechecks and the 2 CNF-skipped instances). On these 55 instances, SAT (\texttt{NSC}+CaDiCaL) and CP-SAT each solve 30 instances while Gurobi ILP solves 24. Comparing paired runtimes shows clear differences in how the three solvers scale:
-\begin{itemize}[noitemsep]
-    \item \textbf{Common 24 instances (SAT + CP-SAT + ILP):} By total wall time, SAT (\texttt{NSC}+CaDiCaL) averages 1.68\,s (median 0.53\,s, max 12.82\,s), compared to 4.00\,s for Gurobi ILP (median 1.09\,s, max 43.67\,s) and 4.20\,s for CP-SAT (median 2.43\,s, max 24.16\,s). Gurobi stays below SAT for the first eight points on the cactus curve ($k=1\ldots 8$, up to 0.311\,s vs.\ 0.325\,s at $k=8$) and records a lower total wall time than \texttt{NSC}+CaDiCaL on 12 of the 24 shared instances (including tiny cases like \texttt{3-2-2} at $<$0.01\,s and \texttt{4-3-3} at 0.05\,s, as well as \texttt{8-4-6} and \texttt{9-4-7}). Note that total wall time includes runner overhead that differs by backend: CP-SAT and Gurobi run in-process inside the benchmark worker, whereas \texttt{src/sat\_runner.py} writes the CNF to JSON, spawns a nested Python subprocess, loads the clauses into PySAT before starting \texttt{solver\_wall\_time\_seconds}, and re-checks clauses in Python. In recorded build plus solve time (\texttt{encode\_time\_seconds} $+$ \texttt{solver\_wall\_time\_seconds}, where SAT's solve timer starts after CNF loading), \texttt{NSC}+CaDiCaL is lower than both Gurobi and CP-SAT on all 24/24 shared instances (for example, 0.37\,s vs.\ 1.66\,s on \texttt{8-4-6} and 0.92\,s vs.\ 3.47\,s on \texttt{9-4-7}).
-    \item \textbf{Common 30 instances (SAT + CP-SAT):} SAT (\texttt{NSC}+CaDiCaL) averages 2.41\,s (median 0.85\,s) compared to 8.76\,s for CP-SAT (median 3.41\,s), which is a $3.6\times$ speedup on the cases both solvers finish.
-    \item \textbf{High-$w$ / near-$w_{\max}$ instances:} As shown in Table~\ref{tab:representative_instances}, the four SAT configurations listed there are faster than CP-SAT and ILP on dense multi-week schedules such as \texttt{5-3-7} (0.98--2.10\,s vs.\ 45.42\,s for CP-SAT and ILP timeout), \texttt{5-5-6} (0.60--1.84\,s vs.\ 55.41\,s for CP-SAT and ILP timeout), and \texttt{9-4-8} (5.56--16.18\,s vs.\ 18.64\,s for CP-SAT, whereas \texttt{CardNet}+Glucose takes 41.13\,s). Moreover, \texttt{8-3-10} (28.46\,s), \texttt{6-5-5} (8.09\,s), and \texttt{9-3-11} (13.08--19.88\,s) are solved only by SAT (Glucose~4.1), while CaDiCaL, Order Encoding, CP-SAT, and Gurobi all time out.
-    \item \textbf{Large-$n$, low-$w$ instances (\texttt{19-10-2}, $n=190$):} On \texttt{19-10-2}, the C3 clause lower bound reaches 6{,}481{,}755 clauses, so every SAT and Order run hits \texttt{SKIPPED\_RESOURCE\_LIMIT}, while Gurobi times out after 60\,s. CP-SAT represents C3 with one meeting indicator for each player pair
-    and week and one \texttt{AtMostOne} constraint per pair across weeks. Its
-    model has 37{,}050 variables and 90{,}501 constraints. Under
-    \texttt{SB=none}, CP-SAT was the only solver to solve \texttt{19-10-2},
-    taking 36.10\,s. On the other hand, on \texttt{17-9-2} ($n=153$), \texttt{NSC}+CaDiCaL (12.82\,s; 50{,}490 vars, 3{,}583{,}056 clauses) is still nearly $2\times$ faster than CP-SAT (24.16\,s; 24{,}174 vars, 58{,}722 constraints) and $3.4\times$ faster than Gurobi (43.67\,s; 400{,}554 vars, 1{,}198{,}024 constraints).
-    \item \textbf{Unproven UNSAT instances:} All eight UNSAT instances that pass the partner-bound precheck (\texttt{5-7-5}, \texttt{6-6-7}, \texttt{5-8-3}, \texttt{6-7-4}, \texttt{5-10-4}, \texttt{5-10-5}, \texttt{6-9-4}, and \texttt{8-10-3}) timed out at 60\,s across all 12 configurations under \texttt{SB=none}. As shown in Section~\ref{sec:exp3_order_sb}, with \texttt{sb1}, all six tested configurations proved seven of the eight remaining UNSAT instances within the 60-second budget (and OR-Tools CP-SAT proved all eight under \texttt{full}).
-\end{itemize}
-
 \begin{figure}[pos=!htb]
     \centering
-    \includesafeimage[width=0.88\textwidth]{cactus_sat_cp_ilp.pdf}
-    \caption{Cactus plot comparing SAT (\texttt{NSC} + CaDiCaL~1.5.3, 30 solved), CP (OR-Tools CP-SAT, 30 solved), and ILP (Gurobi~14.0, 24 solved) over 55 shared attempted instances (\texttt{SB=none}, 1 thread, 60\,s total limit), plotted with CNSPlots~0.8.0. Each curve sorts the solved runtimes of its own solver independently.}
+    \includesafeimage[width=0.90\textwidth]{cactus_sat_cp_ilp.pdf}
+    \caption{Cactus plot of SAT, CP, and ILP solvers on shared instances.}
     \label{fig:cactus_sat_cp_ilp}
 \end{figure}
 
-\begin{table}[pos=!htb]
-\centering\footnotesize
-\setlength{\tabcolsep}{3.5pt}
-\caption{Total wall time (seconds) on 19 representative SGP instances ($n \in [6, 190]$, \texttt{SB=none}, 60\,s limit). \textbf{TO} = timeout; \textbf{SKIP} = exceeded 5M C3 clause guard. Fastest total wall time among the configurations shown is in bold (note that SAT/Order totals include nested subprocess/JSON IPC overhead).}
-\label{tab:representative_instances}
-\begin{tabular}{lrccccccc}
-\toprule
-\textbf{Inst.} & $n$ & \textbf{NSC(CaD)} & \textbf{NSC(Glu)} & \textbf{Seq(Glu)} & \textbf{Tot(Glu)} & \textbf{Order(CaD)} & \textbf{CP-SAT} & \textbf{Gurobi} \\
-\midrule
-\texttt{3-2-2} & 6 & 0.19 & 0.20 & 0.21 & 0.22 & 0.22 & 0.03 & \textbf{$<$0.01} \\
-\texttt{5-3-6} & 15 & 0.52 & 0.39 & \textbf{0.38} & 0.45 & 8.41 & 1.75 & 2.08 \\
-\texttt{5-3-7} & 15 & \textbf{0.98} & 1.35 & 2.10 & 1.01 & TO & 45.42 & TO \\
-\texttt{5-4-4} & 20 & 0.32 & 0.32 & \textbf{0.31} & 0.35 & 1.01 & 0.79 & 1.65 \\
-\texttt{8-3-10} & 24 & TO & \textbf{28.46} & TO & TO & TO & TO & TO \\
-\texttt{5-5-6} & 25 & 1.84 & 0.62 & \textbf{0.60} & 0.70 & 0.94 & 55.41 & TO \\
-\texttt{9-3-11} & 27 & TO & TO & 19.88 & \textbf{13.08} & TO & TO & TO \\
-\texttt{6-5-5} & 30 & TO & \textbf{8.09} & TO & TO & TO & TO & TO \\
-\texttt{8-4-6} & 32 & 1.97 & 1.92 & 1.94 & 2.03 & TO & 4.10 & \textbf{1.68} \\
-\texttt{8-4-7} & 32 & 4.51 & \textbf{3.39} & 4.65 & 5.53 & TO & 14.74 & TO \\
-\texttt{9-4-7} & 36 & 4.11 & 4.00 & 4.03 & 4.40 & TO & 6.23 & \textbf{3.51} \\
-\texttt{9-4-8} & 36 & 16.18 & \textbf{5.56} & 10.40 & 14.76 & TO & 18.64 & TO \\
-\texttt{7-7-3} & 49 & \textbf{0.83} & \textbf{0.83} & 0.87 & 0.99 & 1.70 & 5.25 & 1.93 \\
-\texttt{11-6-2} & 66 & 1.30 & \textbf{1.23} & 1.45 & 1.48 & 2.88 & 6.06 & 2.60 \\
-\texttt{9-9-3} & 81 & 3.67 & \textbf{3.06} & 4.36 & 4.90 & TO & 11.34 & TO \\
-\texttt{10-9-3} & 90 & 4.95 & \textbf{4.75} & 7.72 & 6.39 & TO & 16.67 & TO \\
-\texttt{15-8-2} & 120 & \textbf{6.11} & 6.14 & 6.91 & 9.73 & TO & 17.81 & 21.45 \\
-\texttt{17-9-2} & 153 & \textbf{12.82} & 13.07 & 18.49 & 22.44 & TO & 24.16 & 43.67 \\
-\texttt{19-10-2} & 190 & SKIP & SKIP & SKIP & SKIP & SKIP & \textbf{36.10} & TO \\
-\bottomrule
-\end{tabular}
-\end{table}
+The methods show complementary strengths across instance shapes. On the 30 instances solved by both \texttt{NSC}+CaDiCaL and OR-Tools CP-SAT, SAT averages 2.41~s compared to 8.76~s for CP-SAT, whereas IBM CPLEX CP averages 0.45~s and achieves a 0.10~s overall median across its 34 solved instances. On the 24 instances solved by \texttt{NSC}+CaDiCaL, CP-SAT, and Gurobi, SAT averages 1.68~s compared to 4.00~s for Gurobi and 4.20~s for CP-SAT, though Gurobi and CPLEX MIP finish under 0.02~s on \texttt{3-2-2}. SAT and CPLEX CP remain effective on dense multi-week instances near $w_{\max}$: \texttt{NSC}+Glucose solves \texttt{8-3-10} and \texttt{6-5-5}, while CPLEX CP solves \texttt{8-3-10}, \texttt{6-5-5}, and \texttt{9-3-11} under \texttt{none} where CP-SAT and both ILP solvers time out. Conversely, on large-player inputs with few weeks, CP avoids the quadratic C3 clause growth via meeting variables, enabling CPLEX CP to solve \texttt{19-10-2} ($n=190$) in 0.82~s and CP-SAT to solve it in 36.10~s; on the two largest disabled instances (\texttt{11-11-12} and \texttt{13-13-14}), CPLEX CP builds the models in 0.30~s and 0.85~s (vs.\ 1.29~s and 2.85~s for CP-SAT) before reaching the 60~s solve limit.
 
-\paragraph{Standalone CP-SAT Runs on High-Clause Disabled Instances.}
-To test model construction and search beyond the 64-instance suite, we ran OR-Tools CP-SAT alone (\texttt{sb=full}, 1 thread, 60\,s solver limit) on the two disabled instances with the largest estimated C3 clause counts, \texttt{11-11-12} ($n=121$) and \texttt{13-13-14} ($n=169$). Both inputs lie at the partner bound $w = w_{\max}$ (12 and 14 weeks), and their estimated C3 clause counts reach 57.98\,M and 218.32\,M clauses, exceeding the benchmark's 5M-clause skip threshold for SAT and Order Encoding. As summarized in Table~\ref{tab:giant_cp}, CP-SAT builds the two models in 1.29\,s (91{,}476 variables, 184{,}538 constraints) and 2.85\,s (205{,}842 variables, 416{,}600 constraints), and both runs reach the configured 60\,s solve limit without a decision.
-
-\begin{table}[pos=!htb]
-\centering\small
-\setlength{\tabcolsep}{4pt}
-\caption{Standalone OR-Tools CP-SAT runs on the two disabled instances with the largest estimated C3 clause counts (\texttt{sb=full}, 1 thread, 60\,s solver limit). Est.\ C3 gives the theoretical CNF C3 clause count that exceeds the 5M-clause benchmark skip rule for SAT/Order.}
-\label{tab:giant_cp}
-\begin{tabular}{lrrrrrrr}
-\toprule
-\textbf{Inst.} & $n$ ($w = w_{\max}$) & \textbf{Est.\ C3 Clauses} & \textbf{CP Vars} & \textbf{CP Constr.} & \textbf{Build (s)} & \textbf{Solve (s)} & \textbf{Total (s) / Status} \\
-\midrule
-\texttt{11-11-12} & 121 (12) & 57{,}978{,}360 & 91{,}476 & 184{,}538 & 1.29 & 60.12 & 61.48 (\texttt{TIMEOUT}) \\
-\texttt{13-13-14} & 169 (14) & 218{,}320{,}284 & 205{,}842 & 416{,}600 & 2.85 & 61.75 & 64.66 (\texttt{TIMEOUT}) \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\subsection{Experiment 3: Direct vs.\ Order Encoding and Symmetry-Breaking Ablation}
+\subsection{Direct vs.\ Order Encoding and symmetry breaking}
 \label{sec:exp3_order_sb}
 
-Figure~\ref{fig:bar_direct_vs_order} compares three-index Direct SAT (\texttt{NSC}) with slot-based Order Encoding under the same CaDiCaL~1.5.3, single-thread, and \texttt{SB=none} settings across all 20 commonly solved instances ordered by $n$. Across all 64 instances, Direct (\texttt{NSC}) solves 30 instances with CaDiCaL (32 with Glucose) up to $n=153$, whereas Order Encoding solves 20 with CaDiCaL (15 with Glucose) up to $n=66$ (\texttt{11-6-2}) and solves no instance with $n > 66$ (timing out on all attempted instances with $n \ge 80$, including \texttt{8-10-3} at $n=80$, while \texttt{9-9-10} and \texttt{19-10-2} are skipped by the 5M C3 clause guard).
+Table~\ref{tab:direct_vs_order} compares three-index Direct SAT (\texttt{NSC}) against slot-based Order Encoding under CaDiCaL without symmetry breaking. Direct SAT solves more instances (30 up to $n=153$ vs.\ 20 up to $n=66$ for Order Encoding). Across their 20 shared solved cases, Direct SAT averages 0.71~s with 3{,}574 variables, whereas Order Encoding averages 4.72~s with 44{,}426 variables because of the $O(w n^3)$ sequential-counter clauses needed for \texttt{AllDifferent}. The only instance among the 20 where Order Encoding has a clear runtime advantage is \texttt{5-5-6} (0.94~s vs.\ 1.84~s), while \texttt{5-3-4} is nearly tied (0.28~s vs.\ 0.29~s).
 
-\begin{figure}[pos=!htb]
-    \centering
-    \includesafeimage[width=0.88\textwidth]{bar_direct_vs_order.pdf}
-    \caption{Total runtime comparison between Direct (\texttt{NSC}) and Order Encoding on CaDiCaL~1.5.3 (\texttt{SB=none}, 60\,s limit) across all 20 shared solved instances, shown as a log-scale dot plot with CNSPlots~0.8.0. Across these 20 instances, the $6.6\times$ speedup refers to the ratio of mean total runtimes (4.72\,s vs.\ 0.71\,s).}
-    \label{fig:bar_direct_vs_order}
-\end{figure}
+\begin{table}[pos=!htb]
+\centering\small
+\setlength{\tabcolsep}{4.5pt}
+\caption{Total running time for Direct (NSC) and Order Encoding on shared instances.}
+\label{tab:direct_vs_order}
+\begin{tabular}{lcccclccc}
+\toprule
+Instance & $n$ & NSC (s) & Order (s) & & Instance & $n$ & NSC (s) & Order (s) \\
+\midrule
+\texttt{3-2-2} & 6 & \textbf{0.19} & 0.22 & & \texttt{8-4-2} & 32 & \textbf{0.36} & 0.47 \\
+\texttt{4-3-3} & 12 & \textbf{0.22} & 0.24 & & \texttt{8-4-3} & 32 & \textbf{0.54} & 0.79 \\
+\texttt{5-3-2} & 15 & \textbf{0.22} & 0.25 & & \texttt{8-4-4} & 32 & \textbf{0.86} & 1.36 \\
+\texttt{5-3-3} & 15 & 0.26 & 0.26 & & \texttt{8-4-5} & 32 & \textbf{1.37} & 3.67 \\
+\texttt{5-3-4} & 15 & 0.29 & \textbf{0.28} & & \texttt{6-6-3} & 36 & \textbf{0.46} & 0.79 \\
+\texttt{5-3-5} & 15 & \textbf{0.30} & 0.72 & & \texttt{9-4-6} & 36 & \textbf{2.91} & 41.04 \\
+\texttt{5-3-6} & 15 & \textbf{0.52} & 8.41 & & \texttt{7-6-3} & 42 & \textbf{0.68} & 27.83 \\
+\texttt{5-4-4} & 20 & \textbf{0.32} & 1.01 & & \texttt{9-5-2} & 45 & \textbf{0.52} & 1.05 \\
+\texttt{5-5-6} & 25 & 1.84 & \textbf{0.94} & & \texttt{7-7-3} & 49 & \textbf{0.83} & 1.70 \\
+\texttt{7-4-2} & 28 & \textbf{0.28} & 0.40 & & \texttt{11-6-2} & 66 & \textbf{1.30} & 2.88 \\
+\midrule
+\multicolumn{9}{c}{Mean across 20 shared instances: NSC \textbf{0.71~s} (3{,}574 vars) vs.\ Order 4.72~s (44{,}426 vars).} \\
+\bottomrule
+\end{tabular}
+\end{table}
 
-Across the 20 instances that both encodings solve with CaDiCaL, Direct
-(\texttt{NSC}) averages 0.71\,s, 3{,}574 variables, and 131{,}909 clauses.
-Order Encoding averages 4.72\,s, 44{,}426 variables, and 207{,}932 clauses.
-The mean-total-time ratio (Order to Direct) is $6.6$, and the mean-variable-count
-ratio is $12.4$. Examples with large total-time gaps include \texttt{5-3-6}
-(0.52\,s vs.\ 8.41\,s), \texttt{7-6-3} (0.68\,s vs.\ 27.83\,s), and
-\texttt{9-4-6} (2.91\,s vs.\ 41.04\,s). Order Encoding generates $O(w g s n)$
-order and channeling variables plus $\Theta(w n^3)$ sequential-counter
-auxiliary variables and clauses for \texttt{AllDifferent}. Order had a
-lower recorded build-plus-solve time on one of the 20 shared instances,
-\texttt{5-5-6} (0.249\,s vs.\ 1.278\,s). On this instance, Order's total
-time was 0.94\,s compared to 1.84\,s for \texttt{NSC}+CaDiCaL and
-0.62\,s for \texttt{NSC}+Glucose. On \texttt{5-3-4}, the total times were
-close (0.285\,s for Order and 0.290\,s for Direct).
-
-\paragraph{Impact of Static Symmetry Breaking (\texttt{none} vs.\ \texttt{sb1} vs.\ \texttt{full}).}
-To measure the effect of the static symmetry-breaking modes from Section~\ref{sec:symmetry_breaking}, we ran 768 additional runs across all 64 active instances under the exact same single-thread, 60-second total budget covering six representative configurations: 384 \texttt{sb1} runs (\path{benchmarks/results_sb1.csv}) and 384 \texttt{full} runs (\path{benchmarks/results_sb_full.csv}). Every run finished with zero errors (\texttt{ERROR=0}) and zero mismatches against reference statuses; together with \texttt{SB=none}, the solvers decide 50 of the 64 active instances overall (35 distinct SAT, 8 solver-proved UNSAT, and 7 partner-bound precheck). Table~\ref{tab:sb_ablation} and Figure~\ref{fig:bar_sb} summarize the results across all three modes:
+Table~\ref{tab:sb_ablation} and Figure~\ref{fig:bar_sb} report the symmetry-breaking comparison across \texttt{none}, \texttt{sb1}, and \texttt{full} on the 64 active instances for eight configurations, where each cell lists SAT / UNSAT / Timeout excluding 7 prechecks (and 2 skips on SAT/Order) and $n_{\mathrm{sh}}$ is the shared SAT count for paired mean time. Combining all runs across the three modes, the solvers decide 50 of the 64 active instances (35 SAT, 8 solver-proved UNSAT, and 7 precheck UNSAT).
 
 \begin{table}[pos=!htb]
 \centering\small
 \setlength{\tabcolsep}{4pt}
-\caption{Comparison across \texttt{SB=none}, \texttt{sb1}, and \texttt{full} (\texttt{SB1}+\texttt{SB2}) on 64 active SGP instances (1 thread, 60\,s total limit). Cells show \textbf{SAT / UNSAT / TO} excluding 7 \texttt{UNSAT\_PRECHECK} runs (and 2 C3 clause-guard skips on SAT/Order). Paired mean time averages total runtime across commonly solved SAT runs ($n_{\mathrm{sh}}$).}
+\caption{Comparison across symmetry-breaking modes.}
 \label{tab:sb_ablation}
 \begin{tabular}{lccccc}
 \toprule
-\textbf{Method / Solver} & \textbf{none} & \textbf{sb1} & \textbf{full} & \textbf{Paired Mean SAT Time (s)} & $n_{\mathrm{sh}}$ \\
+Method / Solver & \texttt{none} & \texttt{sb1} & \texttt{full} & Paired mean SAT time (s) & $n_{\mathrm{sh}}$ \\
 \midrule
 SAT NSC (CaDiCaL) & 30 / 0 / 25 & 30 / 7 / 18 & 31 / 7 / 17 & 2.41 $\to$ 2.39 $\to$ \textbf{2.24} & 30 \\
 SAT NSC (Glucose) & 32 / 0 / 23 & 31 / 7 / 17 & 32 / 7 / \textbf{16} & 2.02 $\to$ 2.05 $\to$ \textbf{2.01} & 30 \\
 Order (CaDiCaL) & 20 / 0 / 35 & 25 / 7 / 23 & 27 / 7 / 21 & 4.72 $\to$ 1.54 $\to$ \textbf{1.17} & 20 \\
 Order (Glucose) & 15 / 0 / 40 & 20 / 7 / 28 & 24 / 7 / 24 & 4.23 $\to$ 0.89 $\to$ \textbf{0.83} & 15 \\
 OR-Tools CP-SAT & 31 / 0 / 26 & 30 / 7 / 20 & \textbf{32} / \textbf{8} / 17 & 9.35 $\to$ 4.29 $\to$ \textbf{3.34} & 30 \\
-Gurobi 14.0 ILP & 24 / 0 / 33 & 28 / 7 / 22 & 28 / 7 / 22 & 4.00 $\to$ 4.80 $\to$ \textbf{3.24} & 24 \\
+IBM CPLEX CP~22.2 & \textbf{34} / 0 / 23 & \textbf{33} / 7 / 17 & \textbf{32} / 7 / 18 & 2.11 $\to$ \textbf{0.57} $\to$ \textbf{0.57} & 32 \\
+Gurobi~14.0 ILP & 24 / 0 / 33 & 28 / 7 / 22 & 28 / 7 / 22 & 4.00 $\to$ 4.80 $\to$ \textbf{3.24} & 24 \\
+IBM CPLEX MIP~22.2 & 23 / \textbf{3} / 31 & 26 / 7 / 24 & 28 / 7 / 22 & 8.93 $\to$ 3.70 $\to$ \textbf{0.97} & 22 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -1162,60 +604,48 @@ Gurobi 14.0 ILP & 24 / 0 / 33 & 28 / 7 / 22 & 28 / 7 / 22 & 4.00 $\to$ 4.80 $\to
 \begin{figure}[pos=!htb]
     \centering
     \includesafeimage[width=0.98\textwidth]{bar_symmetry_breaking.pdf}
-    \caption{Effect of static symmetry breaking (\texttt{none}, \texttt{sb1}, \texttt{full}) across 64 active instances (1 thread, 60\,s total limit): (a) solver-decided SAT + UNSAT counts excluding precheck; (b) paired mean total runtime on shared solved SAT instances (with each solver's shared sample size $n_{\mathrm{sh}}$ shown beneath the axis labels), plotted with CNSPlots~0.8.0.}
+    \caption{Solved instances and paired mean SAT runtime across symmetry-breaking modes.}
     \label{fig:bar_sb}
 \end{figure}
 
-\begin{itemize}[noitemsep]
-    \item \textbf{UNSAT breakthrough ($0/8 \to 7/8 \to 8/8$):} Under \texttt{SB=none}, none of the configurations proved any of the 8 non-precheck UNSAT instances within 60\,s. Once \texttt{sb1} fixes week~1, all six configurations immediately prove 7 of them (\texttt{5-7-5}, \texttt{5-8-3}, \texttt{6-7-4}, \texttt{5-10-4}, \texttt{5-10-5}, \texttt{6-9-4}, \texttt{8-10-3}) in 0.13--5.44\,s (all seven satisfy $s > g$, triggering immediate week-2 pigeonhole conflicts); under \texttt{full}, both Order configurations also prove those seven in 0.73--5.09\,s. Under \texttt{full}, OR-Tools CP-SAT is the only solver to also prove the tight symmetric case \texttt{6-6-7} ($g=s=6$) in 7.05\,s, deciding all 15 UNSAT reference instances (8 by solver + 7 by precheck).
-    \item \textbf{CP-SAT gains and speedup:} With \texttt{full}, CP-SAT drops its paired mean SAT runtime by $2.8\times$ (9.35\,s $\to$ 3.34\,s), cuts \texttt{19-10-2} from 36.10\,s to 29.80\,s (and 20.26\,s under \texttt{sb1}), and unlocks \texttt{7-7-8} in 15.08\,s (never solved under \texttt{SB=none}), reaching 47 decided instances (32 SAT + 8 UNSAT + 7 precheck); under \texttt{sb1} alone, CP-SAT temporarily loses \texttt{9-4-8} (31 $\to$ 30 SAT) before recovering it under \texttt{full} (12.70\,s).
-    \item \textbf{Order Encoding and Gurobi ILP gains:} Static symmetry breaking helps Order Encoding the most on runtime and SAT coverage: under \texttt{sb1}, both CaDiCaL and Glucose add $+5$ SAT (reaching \texttt{13-7-2} at $n=91$) and cut paired mean runtime by $3.1\times$ (4.72\,s $\to$ 1.54\,s) and $4.8\times$ (4.23\,s $\to$ 0.89\,s). Enabling \texttt{SB2} under \texttt{full} yields further gains without any regressions: CaDiCaL reaches 27 SAT (adding \texttt{8-4-7} in 27.67\,s and \texttt{15-8-2} at $n=120$ in 51.41\,s) and lowers paired mean runtime to 1.17\,s ($4.0\times$ below \texttt{none}), while Glucose reaches 24 SAT (adding \texttt{5-3-6}, \texttt{5-3-7}, \texttt{9-4-6}, and \texttt{10-9-3}) and lowers paired mean runtime to 0.83\,s ($5.1\times$ below \texttt{none}). Gurobi ILP adds $+4$ SAT instances under \texttt{sb1}/\texttt{full} (\texttt{5-5-6}, \texttt{9-9-3}, \texttt{10-9-3}, and even \texttt{19-10-2} at $n=190$ in 49.47\,s under \texttt{sb1} and 43.70\,s under \texttt{full}).
-    \item \textbf{SAT \texttt{NSC} trade-offs:} \texttt{NSC}+Glucose already unlocks \texttt{9-3-11} under \texttt{sb1} (15.22\,s) and speeds up to 8.61\,s under \texttt{full}, whereas \texttt{NSC}+CaDiCaL first unlocks it under \texttt{full} (30.81\,s), leaving Glucose with only 16 timeouts. However, static symmetry constraints also introduce occasional SAT regressions: under \texttt{sb1}, \texttt{NSC}+Glucose times out on both \texttt{8-3-10} and \texttt{6-5-5} (dropping from 32 to 31 SAT) before recovering \texttt{8-3-10} under \texttt{full} (31.06\,s) while still timing out on \texttt{6-5-5} (vs.\ 8.09\,s at \texttt{none}), showing that adding static symmetry clauses can reduce SAT coverage within the time limit.
-\end{itemize}
+Symmetry breaking has two clear effects. First, while only CPLEX MIP proves UNSAT on any non-precheck case under \texttt{none} (3 of 8), enabling \texttt{sb1} allows all eight configurations to prove 7 of the 8 UNSAT instances in under 6~s, and \texttt{full} allows OR-Tools CP-SAT to prove the eighth case (\texttt{6-6-7}) in 7.05~s. Second, Order Encoding, CP, and CPLEX MIP speed up markedly: under \texttt{full}, Order Encoding with CaDiCaL reaches 27 SAT instances (up to $n=120$) and drops paired mean time from 4.72~s to 1.17~s (Glucose drops from 4.23~s to 0.83~s), OR-Tools CP-SAT drops from 9.35~s to 3.34~s, IBM CPLEX CP drops from 2.11~s to 0.57~s (reaching 40 decided instances under \texttt{sb1}), and IBM CPLEX MIP drops from 8.93~s to 0.97~s while gaining 5 SAT instances (including \texttt{19-10-2} in 10.34~s; Gurobi solves \texttt{19-10-2} in 43.70~s). For direct SAT and CPLEX CP near the 60~s limit, minor search-order trade-offs appear on individual instances such as \texttt{6-5-5} and \texttt{9-3-11}.
 
 \section{Conclusion}
 \label{sec:conclusion}
 
-In this project, we built and tested a shared benchmark pipeline for four exact approaches to the Social Golfer Problem: three-index one-hot SAT with four \textit{Exactly}-$s$ encodings, Order Encoding, OR-Tools CP-SAT, and Gurobi~14.0 ILP. Across 768 single-threaded baseline runs (\texttt{SB=none}) and 768 symmetry-breaking runs (\texttt{sb1} and \texttt{full}) on 64 active instances with a 60-second limit (plus two standalone CP-SAT runs on the disabled high-clause instances), our results highlight four takeaways:
-\begin{enumerate}[label=(\arabic*),noitemsep]
-    \item Among the C2 encodings, \texttt{NSC} produces the smallest variable count ($5.9\times$ fewer variables than \texttt{Cardinality Network} on the 30 common CaDiCaL runs), gives the lowest average runtime among the four C2 encodings on those 30 CaDiCaL instances (2.41\,s at \texttt{SB=none}), and solves the most instances overall (32 on Glucose~4.1, averaging 2.02\,s on the same 30 common cases).
-    \item Three-index Direct SAT outperforms slot-based Order Encoding in both size ($12.4\times$ fewer variables on shared cases) and speed ($6.6\times$ ratio of mean runtimes across the 20 shared CaDiCaL cases at \texttt{SB=none}, reaching $n=153$ instead of $n=66$).
-    \item Under \texttt{SB=none}, the Glucose-based SAT configurations
-    were the only ones to solve \texttt{8-3-10}, \texttt{6-5-5}, and
-    \texttt{9-3-11}. Gurobi had lower total wall time than
-    \texttt{NSC}+CaDiCaL on 12 of the 24 instances solved by SAT, CP-SAT,
-    and Gurobi. \texttt{NSC}+CaDiCaL had lower recorded build-plus-solve
-    time than both CP-SAT and Gurobi on all 24. CP-SAT solved
-    \texttt{19-10-2} with 190 players and built both separate large
-    models in under 3\,s.
-    \item With \texttt{sb1}, all six configurations proved seven of the
-    eight non-precheck UNSAT instances (up from zero), and Order Encoding
-    reduced its paired mean runtime by factors of $3.1$--$4.8$.
-    With \texttt{full}, Order Encoding further reached $4.0\times$--$5.1\times$
-    speedups and solved up to $n=120$ (\texttt{15-8-2} with CaDiCaL),
-    while CP-SAT proved all eight UNSAT cases, reduced its paired mean
-    runtime by a factor of $2.8$, and solved \texttt{7-7-8}. CP-SAT with
-    \texttt{full} decided 47 of 64 instances, and the combined runs decided 50.
-\end{enumerate}
+We implemented and compared four exact approaches to the Social Golfer Problem under a shared single-thread 60-second benchmark: direct three-index SAT with four cardinality encodings, slot-based Order Encoding, Constraint Programming (OR-Tools CP-SAT and IBM CPLEX CP Optimizer), and Integer Linear Programming (Gurobi and IBM CPLEX MIP). Among the group-size encodings, NSC uses the fewest auxiliary variables, reaches the lowest median runtime on CaDiCaL, and solves the most instances on Glucose. Across the 64 active instances without symmetry breaking, direct three-index SAT solves more instances and runs faster than Order Encoding on common cases, while IBM CPLEX CP achieves the highest SAT coverage (34 cases) and fastest median time (0.10~s), IBM CPLEX MIP already proves 3 non-precheck UNSAT instances, and SAT remains competitive on dense multi-week instances. Adding static symmetry breaking (\texttt{sb1} and \texttt{full}) raises solver-proved UNSAT coverage to 8 of 8 across the portfolio, cuts paired mean runtimes for Order Encoding, CP, and CPLEX MIP, and increases total decided instances to 50 out of 64.
 
-\paragraph{Limitations and Future Work.}
-Our single-threaded 60\,s benchmark left 14 active instances undecided.
-Nine have unknown reference status in Kieu et al.~\cite{kieu2025nse}.
-Among the 14, \texttt{9-9-10} hit the 5M C3 clause guard for SAT and Order
-and timed out with CP-SAT and Gurobi. The separate CP-SAT runs on
-\texttt{11-11-12} and \texttt{13-13-14} also timed out. Future work includes
-multi-threaded search, longer time budgets, static lexicographic group ordering,
-and dynamic symmetry breaking (SBDS or SBDD). A C3 encoding with auxiliary
-pair variables could also reduce CNF size.
+Fourteen active instances (nine with unknown status in the source benchmark) as well as the two largest instances (\texttt{11-11-12} and \texttt{13-13-14}) remain undecided within our 60-second single-threaded limit. Future work could examine multi-threaded solving, longer time budgets, lexicographic ordering across weeks, and auxiliary pair variables to reduce the cubic-to-quartic clause growth of C3 in SAT formulas.
+
+\section*{Data availability}
+The source code, benchmark instances, and experimental results are publicly available at \url{https://github.com/huong1105/INT3011E-SGP}.
+
+\section*{External sources and reused components}
+All problem formulations, the NSC encoder (following Kieu et al.~\cite{kieu2025nse}), the slot-based Order Encoding (following Tamura et al.~\cite{tamura2009order}), the static symmetry-breaking constraints, and the independent schedule verifier were written by the authors. Standard external libraries and solvers were used for SAT (CaDiCaL and Glucose via PySAT), CP (OR-Tools CP-SAT and IBM ILOG CPLEX CP Optimizer), ILP (Gurobi and IBM ILOG CPLEX MIP), and the PySAT cardinality encodings (Sequential Counter, Totalizer, Cardinality Network, and the threshold equalities in Order Encoding).
 
 \section*{Acknowledgments}
-This project is a collaboration among three students for course INT3011E (Advanced Topics in Computer Science) at VNU University of Engineering and Technology under the supervision of Dr.~To Van Khanh.
-We thank Dr.~To Van Khanh for his guidance, lectures, and reference papers on SGP and Order Encoding.
+This project was carried out by three students for Course INT3011E (Advanced Topics in Computer Science) at VNU University of Engineering and Technology under the supervision of Dr.~To Van Khanh. We thank Dr.~To Van Khanh for his guidance and reference materials on the Social Golfer Problem and Order Encoding.
 
-\section*{Data and Code Availability}
-The solver source code, instance lists, 60-second benchmark CSV logs, and the plotting script for Figures~\ref{fig:c2-benchmark-runtime}--\ref{fig:bar_sb} are publicly available in the project GitHub repository at \url{https://github.com/huong1105/INT3011E-SGP} (with the initial \texttt{SB=none} baseline snapshot archived at commit \texttt{aa79113}, and the extended \texttt{sb1}/\texttt{full}, high-clause CP-SAT, and updated figure files hosted on the \texttt{main} branch).
-Specifically, the reference table and instance lists are \path{data/sgp_paper_instances.csv}, \path{benchmarks/benchmark_instances.csv}, \path{data/giant_11-11-12.csv}, and \path{data/giant_13-13-14.csv}; the result CSV files (with their \path{.meta.json} manifests) are \path{benchmarks/results.csv}, \path{benchmarks/results_sb1.csv}, \path{benchmarks/results_sb_full.csv}, and \path{benchmarks/results_giant_cp.csv}.
-The SAT pilot and automated four-paradigm runners are \path{tools/run_sat_benchmark.py} and \path{benchmarks/run_all.py}, and the figure-generation script is \path{benchmarks/plot_cns.py}, which builds Figures~\ref{fig:c2-benchmark-runtime}, \ref{fig:c2-benchmark-breakdown}, \ref{fig:cactus_sat_cp_ilp}, \ref{fig:bar_direct_vs_order}, and~\ref{fig:bar_sb} from the saved CSV files.
+\section*{Work allocation}
+Table~\ref{tab:work_allocation} summarizes the work carried out by each member of the group.
+
+\begin{table}[pos=!htb]
+\centering\small
+\caption{Work carried out by each member of the group.}
+\label{tab:work_allocation}
+\begin{tabular}{@{}p{0.10\linewidth}p{0.22\linewidth}p{0.62\linewidth}@{}}
+\toprule
+Member & Full name & Assigned tasks \\
+\midrule
+TV1 & Do Huy Hieu &
+Formulation and implementation of the OR-Tools CP-SAT and IBM CPLEX CP models, partner-bound precheck, and independent schedule verifier; execution of the 60-second benchmarks and plotting; editing of the manuscript and slides. \\
+TV2 & Pham Van Huong &
+Formulation and implementation of the three-index direct SAT model and the four group-size cardinality encodings (NSC, SeqCounter, Totalizer, CardNet); analysis of the C2 encoding experiments and SAT sections. \\
+TV3 & Nguyen Minh Son &
+Formulation and implementation of the slot-based Order Encoding, Gurobi and IBM CPLEX MIP models, and static symmetry-breaking modes; writing of the Order Encoding, ILP, and symmetry-breaking sections. \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \begin{thebibliography}{99}
 \small
@@ -1279,6 +709,11 @@ I.~Gent and I.~Lynce,
 ``A SAT Encoding for the Social Golfer Problem,''
 in \textit{IJCAI Workshop on Modelling and Solving Problems with Constraints}, 2005.
 
+\bibitem{cplex}
+IBM Corp.,
+\textit{IBM ILOG CPLEX Optimization Studio 22.2},
+\url{https://www.ibm.com/products/ilog-cplex-optimization-studio}, 2026.
+
 \bibitem{ortools}
 Google Developers,
 \textit{OR-Tools CP-SAT Solver Reference Documentation},
@@ -1302,7 +737,7 @@ LNCS, vol.~3709, pp.~286--300, Springer, 2005.
 
 \bibitem{henz2001basketball}
 M.~Henz,
-``Scheduling a Major College Basketball Conference---Revisited,''
+``Scheduling a Major College Basketball Conference: Revisited,''
 \textit{Operations Research}, vol.~49, no.~1, pp.~163--168, 2001.
 
 \bibitem{imms2018pysat}
@@ -1314,7 +749,7 @@ LNCS, vol.~10929, pp.~428--437, Springer, 2018.
 \bibitem{kieu2025nse}
 T.~V.~Kieu, N.~T.~Nguyen, and K.~V.~To,
 ``An Efficient SAT Encoding for Solving the Social Golfer Problem,''
-\textit{RAIRO -- Operations Research}, vol.~60, no.~1, pp.~173--199, 2026. \url{https://doi.org/10.1051/ro/2025155}
+\textit{RAIRO: Operations Research}, vol.~60, no.~1, pp.~173--199, 2026. \url{https://doi.org/10.1051/ro/2025155}
 
 \bibitem{lardeux2015sce}
 F.~Lardeux, E.~Monfroy, B.~Crawford, and R.~Soto,
@@ -1326,7 +761,6 @@ M.~M.~Lester,
 ``Scheduling Reach Mahjong Tournaments Using Pseudoboolean Constraints,''
 in \textit{Theory and Applications of Satisfiability Testing (SAT 2021)},
 LNCS, vol.~12831, pp.~349--358, Springer, 2021.
-\url{https://doi.org/10.1007/978-3-030-80223-3_24}
 
 \bibitem{liu2019sgp}
 K.~Liu, S.~L{\"o}ffler, and P.~Hofstedt,
@@ -1344,22 +778,6 @@ GAMS Model Library.
 D.~C.~Montgomery,
 \textit{Design and Analysis of Experiments},
 9th ed., John Wiley \& Sons, Hoboken, NJ, 2017.
-
-\bibitem{pysat-card-docs}
-PySAT developers, \textit{Cardinality Encodings (\texttt{pysat.card})}.
-\url{https://pysathq.github.io/docs/html/api/card.html}
-
-\bibitem{pysat-network-source}
-PySAT developers, \textit{Cardinality Network implementation}.
-\url{https://github.com/pysathq/pysat/blob/master/cardenc/sortcard.hh}
-
-\bibitem{pysat-seqcounter-source}
-PySAT developers, \textit{Sequential Counter implementation}.
-\url{https://github.com/pysathq/pysat/blob/master/cardenc/seqcounter.hh}
-
-\bibitem{pysat-totalizer-source}
-PySAT developers, \textit{Totalizer implementation}.
-\url{https://github.com/pysathq/pysat/blob/master/cardenc/mto.hh}
 
 \bibitem{sinz2005towards}
 C.~Sinz,
@@ -1386,7 +804,6 @@ M.~Triska and N.~Musliu,
 H.~Verplancke, D.~Van Bulck, V.~Lim\`ere, and N.~A.~Schmid,
 ``The (a)social exam invigilator assignment problem,''
 \textit{Journal of Scheduling}, vol.~29, no.~3, pp.~185--202, 2026.
-\url{https://doi.org/10.1007/s10951-025-00868-7}
 
 \bibitem{walsh2006symmetry}
 T.~Walsh,
@@ -1396,31 +813,102 @@ LNCS, vol.~4204, pp.~650--664, Springer, 2006.
 
 \end{thebibliography}
 
-\clearpage
-\section*{Team Task Allocation}
-\begingroup
-\setlength{\tabcolsep}{5pt}
-\renewcommand{\arraystretch}{1.15}
-\noindent\begin{tabular}{@{}p{0.11\linewidth}p{0.23\linewidth}%
-  >{\raggedright\arraybackslash}p{\dimexpr0.66\linewidth-4\tabcolsep\relax}@{}}
+\appendix
+\section{Detailed results}
+
+Table~\ref{tab:all_instances} lists total running times (s) under a 60~s single-thread limit, using S (SAT), U (UNSAT), ? (unknown), * (solver-proved UNSAT), p (partner-bound precheck), s (skipped), and - (timeout); complete result tables including IBM CPLEX CP and MIP are in the repository.
+
+{\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{0.90}
+\begin{longtable}{@{}lrcrrrrrrrrrr@{}}
+\caption{Per-instance total running time across all 66 instances.}
+\label{tab:all_instances} \\
 \toprule
-\textbf{Member} & \textbf{Full name} & \textbf{Assigned tasks} \\
+ & & & \multicolumn{2}{c}{SAT (CaDiCaL)} & \multicolumn{2}{c}{SAT (Glucose)} & \multicolumn{2}{c}{Order (CaDiCaL)} & \multicolumn{2}{c}{CP-SAT} & \multicolumn{2}{c}{Gurobi} \\
+\cmidrule(lr){4-5} \cmidrule(lr){6-7} \cmidrule(lr){8-9} \cmidrule(lr){10-11} \cmidrule(lr){12-13}
+Instance & $n$ & Ref. & \texttt{none} & \texttt{full} & \texttt{none} & \texttt{full} & \texttt{none} & \texttt{full} & \texttt{none} & \texttt{full} & \texttt{none} & \texttt{full} \\
 \midrule
-TV1 & Do Huy Hieu &
-Developed the universal solution verifier, schedule display, shared CLI, DIMACS exporter, and OR-Tools CP-SAT model.
-Executed 768 baseline runs, 768 symmetry-breaking runs, and large CP-SAT tests.
-Produced plots with \texttt{cnsplots} and edited the abstract, introduction, CP formulation, pipeline, experiments, and conclusion. \\
-\addlinespace
-TV2 & Pham Van Huong &
-Developed the three-index one-hot SAT model and NSC encoding, integrated three PySAT \textit{Exactly}-$s$ encodings, and implemented the isolated PySAT runner.
-Maintained dependencies and the CSV~v1 benchmark schema.
-Ran the SAT-only screening experiments, documented the SAT methodology, and analyzed the C2 benchmark results. \\
-\addlinespace
-TV3 & Nguyen Minh Son &
-Developed the Order Encoding, Gurobi ILP formulation, symmetry-breaking module, and automated benchmark suite.
-Wrote the report sections on ILP, Order Encoding, and symmetry breaking. \\
+\endfirsthead
+\toprule
+ & & & \multicolumn{2}{c}{SAT (CaDiCaL)} & \multicolumn{2}{c}{SAT (Glucose)} & \multicolumn{2}{c}{Order (CaDiCaL)} & \multicolumn{2}{c}{CP-SAT} & \multicolumn{2}{c}{Gurobi} \\
+\cmidrule(lr){4-5} \cmidrule(lr){6-7} \cmidrule(lr){8-9} \cmidrule(lr){10-11} \cmidrule(lr){12-13}
+Instance & $n$ & Ref. & \texttt{none} & \texttt{full} & \texttt{none} & \texttt{full} & \texttt{none} & \texttt{full} & \texttt{none} & \texttt{full} & \texttt{none} & \texttt{full} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{13}{r}{Continued on next page} \\
+\endfoot
 \bottomrule
-\end{tabular}\par
-\endgroup
+\endlastfoot
+\texttt{3-2-2} & 6 & S & 0.19 & 0.23 & 0.20 & 0.21 & 0.22 & 0.23 & 0.03 & 0.02 & $<$0.01 & $<$0.01 \\
+\texttt{4-3-3} & 12 & S & 0.22 & 0.23 & 0.22 & 0.23 & 0.24 & 0.24 & 0.18 & 0.07 & 0.05 & 0.04 \\
+\texttt{5-3-2} & 15 & S & 0.22 & 0.26 & 0.23 & 0.26 & 0.25 & 0.25 & 0.18 & 0.07 & 0.04 & 0.04 \\
+\texttt{5-3-3} & 15 & S & 0.26 & 0.28 & 0.26 & 0.26 & 0.26 & 0.26 & 0.26 & 0.12 & 0.09 & 0.06 \\
+\texttt{5-3-4} & 15 & S & 0.29 & 0.33 & 0.30 & 0.34 & 0.28 & 0.31 & 0.35 & 0.19 & 0.10 & 0.09 \\
+\texttt{5-3-5} & 15 & S & 0.30 & 0.31 & 0.30 & 0.33 & 0.72 & 0.34 & 0.46 & 0.26 & 0.14 & 0.12 \\
+\texttt{5-3-6} & 15 & S & 0.52 & 0.38 & 0.39 & 0.39 & 8.41 & 0.72 & 1.75 & 0.90 & 2.08 & 19.74 \\
+\texttt{5-3-7} & 15 & S & 0.98 & 0.62 & 1.35 & 0.60 & - & 1.56 & 45.42 & 2.67 & - & - \\
+\texttt{3-6-6} & 18 & U & p & p & p & p & p & p & p & p & p & p \\
+\texttt{6-3-8} & 18 & S & - & - & - & - & - & - & - & - & - & - \\
+\texttt{5-4-4} & 20 & S & 0.32 & 0.31 & 0.32 & 0.32 & 1.01 & 0.47 & 0.79 & 0.30 & 1.65 & 1.04 \\
+\texttt{7-3-10} & 21 & ? & - & - & - & - & - & - & - & - & - & - \\
+\texttt{3-8-5} & 24 & U & p & p & p & p & p & p & p & p & p & p \\
+\texttt{6-4-7} & 24 & ? & - & - & - & - & - & - & - & - & - & - \\
+\texttt{8-3-10} & 24 & S & - & - & 28.46 & 31.06 & - & - & - & - & - & - \\
+\texttt{5-5-6} & 25 & S & 1.84 & 0.63 & 0.62 & 0.62 & 0.94 & 0.92 & 55.41 & 0.43 & - & 0.89 \\
+\texttt{3-9-5} & 27 & U & p & p & p & p & p & p & p & p & p & p \\
+\texttt{3-9-6} & 27 & U & p & p & p & p & p & p & p & p & p & p \\
+\texttt{9-3-11} & 27 & S & - & 30.81 & - & 8.61 & - & - & - & - & - & - \\
+\texttt{9-3-12} & 27 & ? & - & - & - & - & - & - & - & - & - & - \\
+\texttt{7-4-2} & 28 & S & 0.28 & 0.28 & 0.52 & 0.29 & 0.40 & 0.45 & 0.80 & 0.33 & 0.22 & 0.18 \\
+\texttt{4-7-6} & 28 & U & p & p & p & p & p & p & p & p & p & p \\
+\texttt{6-5-5} & 30 & S & - & - & 8.09 & - & - & - & - & - & - & - \\
+\texttt{6-5-6} & 30 & S & - & - & - & - & - & - & - & - & - & - \\
+\texttt{10-3-13} & 30 & ? & - & - & - & - & - & - & - & - & - & - \\
+\texttt{8-4-2} & 32 & S & 0.36 & 0.36 & 0.35 & 0.37 & 0.47 & 0.48 & 1.15 & 0.52 & 0.31 & 0.21 \\
+\texttt{8-4-3} & 32 & S & 0.54 & 0.61 & 0.55 & 0.60 & 0.79 & 0.84 & 1.76 & 1.03 & 0.59 & 0.47 \\
+\texttt{8-4-4} & 32 & S & 0.86 & 0.89 & 0.89 & 0.87 & 1.36 & 1.22 & 2.32 & 1.68 & 0.92 & 0.74 \\
+\texttt{8-4-5} & 32 & S & 1.37 & 1.35 & 1.45 & 1.36 & 3.67 & 1.75 & 3.03 & 2.08 & 1.26 & 0.96 \\
+\texttt{8-4-6} & 32 & S & 1.97 & 1.93 & 1.92 & 1.90 & - & 4.44 & 4.10 & 2.70 & 1.68 & 1.37 \\
+\texttt{4-8-7} & 32 & U & p & p & p & p & p & p & p & p & p & p \\
+\texttt{8-4-7} & 32 & S & 4.51 & 3.78 & 3.39 & 2.62 & - & 27.67 & 14.74 & 3.15 & - & - \\
+\texttt{8-4-8} & 32 & S & - & - & - & - & - & - & - & - & - & - \\
+\texttt{8-4-9} & 32 & ? & - & - & - & - & - & - & - & - & - & - \\
+\texttt{8-4-10} & 32 & ? & - & - & - & - & - & - & - & - & - & - \\
+\texttt{5-7-5} & 35 & U & - & 0.65* & - & 0.68* & - & 1.09* & - & 0.11* & - & 0.40* \\
+\texttt{6-6-3} & 36 & S & 0.46 & 0.48 & 0.48 & 0.45 & 0.79 & 0.81 & 2.53 & 0.60 & 0.65 & 0.45 \\
+\texttt{9-4-6} & 36 & S & 2.91 & 3.04 & 2.92 & 2.95 & 41.04 & 6.73 & 5.28 & 3.10 & 2.40 & 2.64 \\
+\texttt{4-9-7} & 36 & U & p & p & p & p & p & p & p & p & p & p \\
+\texttt{6-6-7} & 36 & U & - & - & - & - & - & - & - & 7.05* & - & - \\
+\texttt{9-4-7} & 36 & S & 4.11 & 4.16 & 4.00 & 4.06 & - & - & 6.23 & 5.30 & 3.51 & 5.34 \\
+\texttt{9-4-8} & 36 & S & 16.18 & 12.12 & 5.56 & 7.36 & - & - & 18.64 & 12.70 & - & - \\
+\texttt{9-4-9} & 36 & ? & - & - & - & - & - & - & - & - & - & - \\
+\texttt{9-4-10} & 36 & ? & - & - & - & - & - & - & - & - & - & - \\
+\texttt{5-8-3} & 40 & U & - & 0.45* & - & 0.44* & - & 0.73* & - & 0.09* & - & 0.33* \\
+\texttt{7-6-3} & 42 & S & 0.68 & 0.67 & 0.66 & 0.70 & 27.83 & 1.48 & 3.80 & 1.25 & 2.40 & 0.86 \\
+\texttt{6-7-4} & 42 & U & - & 0.82* & - & 0.82* & - & 1.37* & - & 0.13* & - & 0.55* \\
+\texttt{9-5-2} & 45 & S & 0.52 & 0.52 & 0.51 & 0.51 & 1.05 & 1.03 & 2.75 & 0.86 & 0.76 & 0.61 \\
+\texttt{7-7-3} & 49 & S & 0.83 & 0.86 & 0.83 & 0.83 & 1.70 & 1.68 & 5.25 & 1.55 & 1.93 & 1.12 \\
+\texttt{7-7-8} & 49 & S & - & - & - & - & - & - & - & 15.08 & - & - \\
+\texttt{5-10-4} & 50 & U & - & 0.83* & - & 0.83* & - & 1.73* & - & 0.19* & - & 0.65* \\
+\texttt{5-10-5} & 50 & U & - & 1.21* & - & 1.24* & - & 2.34* & - & 0.23* & - & 0.83* \\
+\texttt{6-9-4} & 54 & U & - & 1.29* & - & 1.30* & - & 2.35* & - & 0.22* & - & 0.92* \\
+\texttt{10-6-7} & 60 & ? & - & - & - & - & - & - & - & - & - & - \\
+\texttt{8-8-9} & 64 & S & - & - & - & - & - & - & - & - & - & - \\
+\texttt{11-6-2} & 66 & S & 1.30 & 1.25 & 1.23 & 1.23 & 2.88 & 3.11 & 6.06 & 2.48 & 2.60 & 1.87 \\
+\texttt{8-10-3} & 80 & U & - & 2.23* & - & 2.20* & - & 5.09* & - & 0.37* & - & 2.08* \\
+\texttt{9-9-3} & 81 & S & 3.67 & 3.44 & 3.06 & 3.20 & - & 15.50 & 11.34 & 3.97 & - & 5.32 \\
+\texttt{9-9-10} & 81 & S & s & s & s & s & s & s & - & - & - & - \\
+\texttt{10-9-3} & 90 & S & 4.95 & 5.00 & 4.75 & 4.91 & - & 26.57 & 16.67 & 6.08 & - & 11.26 \\
+\texttt{13-7-2} & 91 & S & 2.83 & 2.99 & 4.24 & 2.90 & - & 12.51 & 9.68 & 6.37 & 7.42 & 5.24 \\
+\texttt{15-8-2} & 120 & S & 6.11 & 6.48 & 6.14 & 6.43 & - & 51.41 & 17.81 & 8.93 & 21.45 & 11.11 \\
+\texttt{17-9-2} & 153 & S & 12.82 & 13.43 & 13.07 & 13.33 & - & - & 24.16 & 13.48 & 43.67 & 23.57 \\
+\texttt{19-10-2} & 190 & S & s & s & s & s & s & s & 36.10 & 29.80 & - & 43.70 \\
+\midrule
+\texttt{11-11-12} & 121 & S & s & s & s & s & s & s & - & - & - & - \\
+\texttt{13-13-14} & 169 & ? & s & s & s & s & s & s & - & - & - & - \\
+\end{longtable}
+}
 
 \end{document}

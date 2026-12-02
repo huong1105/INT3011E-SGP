@@ -767,3 +767,131 @@ instance,n,method,encoding,solver,status,encode_time_seconds,solver_wall_time_se
 19-10-2,190,order,order,glucose,SKIPPED_RESOURCE_LIMIT,,,7.99999907030724e-06,,,,"estimated 6,481,755 C3 clauses (lower bound) > cap 5,000,000"
 19-10-2,190,cp,,cp-sat,SAT,0.5355551000029664,35.5112266,36.102395900001284,37050,,90501,
 19-10-2,190,ilp,,gurobi,TIMEOUT,,,60.009890900000755,,,,whole-run budget 60s exceeded (build included)
+3-2-2,6,cp,,cplex-cp,SAT,0.0007683000003453344,0.002,0.032100699994771276,36,,37,
+3-2-2,6,ilp,,cplex-mip,SAT,0.0008047000010265037,0.0,0.005028899999160785,126,,303,
+4-3-3,12,cp,,cplex-cp,SAT,0.0027076999976998195,0.004,0.0385900000037509,108,,132,
+4-3-3,12,ilp,,cplex-mip,SAT,0.0023720000026514754,0.0,0.010491500004718546,936,,2490,
+5-3-2,15,cp,,cplex-cp,SAT,0.002477400004863739,0.004,0.03661239999928512,90,,159,
+5-3-2,15,ilp,,cplex-mip,SAT,0.003067899997404311,0.0,0.012912700003653299,1200,,3295,
+5-3-3,15,cp,,cplex-cp,SAT,0.0026951999971061014,0.003,0.03894310000032419,135,,186,
+5-3-3,15,ilp,,cplex-mip,SAT,0.0039916000023367815,0.014999999999417923,0.016862699994817376,1800,,4890,
+5-3-4,15,cp,,cplex-cp,SAT,0.0032291999959852546,0.004,0.04034469999896828,180,,213,
+5-3-4,15,ilp,,cplex-mip,SAT,0.004637400001229253,0.01600000000325963,0.01921510000101989,2400,,6485,
+5-3-5,15,cp,,cplex-cp,SAT,0.004091500006325077,0.006,0.04188910000084434,225,,240,
+5-3-5,15,ilp,,cplex-mip,SAT,0.006468500003393274,0.01600000000325963,0.023732000001473352,3000,,8080,
+5-3-6,15,cp,,cplex-cp,SAT,0.0037969000040902756,0.242,0.2763501000008546,270,,267,
+5-3-6,15,ilp,,cplex-mip,SAT,0.00804499999503605,1.9219999999986612,1.9241459000040777,3600,,9675,
+5-3-7,15,cp,,cplex-cp,SAT,0.004702300000644755,5.715,5.7562658000024385,315,,294,
+5-3-7,15,ilp,,cplex-mip,SAT,0.009381199997733347,31.343999999997322,31.35605629999918,4200,,11270,
+3-6-6,18,cp,,cplex-cp,UNSAT_PRECHECK,,,4.699999408330768e-06,,,,
+3-6-6,18,ilp,,cplex-mip,UNSAT_PRECHECK,,,5.699999746866524e-06,,,,
+6-3-8,18,cp,,cplex-cp,TIMEOUT,,,60.01293820000137,,,,whole-run budget 60s exceeded (build included)
+6-3-8,18,ilp,,cplex-mip,TIMEOUT,,,60.01216459999705,,,,whole-run budget 60s exceeded (build included)
+5-4-4,20,cp,,cplex-cp,SAT,0.004656999997678213,0.006,0.04673919999913778,240,,338,
+5-4-4,20,ilp,,cplex-mip,SAT,0.006654900003923103,0.031000000002677552,0.049104599995189346,4200,,11690,
+7-3-10,21,cp,,cplex-cp,TIMEOUT,,,60.005115499996464,,,,whole-run budget 60s exceeded (build included)
+7-3-10,21,ilp,,cplex-mip,TIMEOUT,,,60.014153399999486,,,,whole-run budget 60s exceeded (build included)
+3-8-5,24,cp,,cplex-cp,UNSAT_PRECHECK,,,4.800000169780105e-06,,,,
+3-8-5,24,ilp,,cplex-mip,UNSAT_PRECHECK,,,5.299996701069176e-06,,,,
+6-4-7,24,cp,,cplex-cp,TIMEOUT,,,60.00098409999919,,,,whole-run budget 60s exceeded (build included)
+6-4-7,24,ilp,,cplex-mip,TIMEOUT,,,60.004327900001954,,,,whole-run budget 60s exceeded (build included)
+8-3-10,24,cp,,cplex-cp,SAT,0.010857799999939743,33.781,33.839586499998404,720,,696,
+8-3-10,24,ilp,,cplex-mip,TIMEOUT,,,60.01613920000091,,,,whole-run budget 60s exceeded (build included)
+5-5-6,25,cp,,cplex-cp,SAT,0.008016899999347515,0.009,0.05936189999920316,450,,582,
+5-5-6,25,ilp,,cplex-mip,SAT,0.015843599998333957,47.18699999999808,47.20594179999898,9750,,27480,
+3-9-5,27,cp,,cplex-cp,UNSAT_PRECHECK,,,4.599998646881431e-06,,,,
+3-9-5,27,ilp,,cplex-mip,UNSAT_PRECHECK,,,4.800000169780105e-06,,,,
+3-9-6,27,cp,,cplex-cp,UNSAT_PRECHECK,,,4.3000036384910345e-06,,,,
+3-9-6,27,ilp,,cplex-mip,UNSAT_PRECHECK,,,5.399997462518513e-06,,,,
+9-3-11,27,cp,,cplex-cp,SAT,0.01615940000192495,52.878,52.95701640000334,891,,868,
+9-3-11,27,ilp,,cplex-mip,TIMEOUT,,,60.014610600002925,,,,whole-run budget 60s exceeded (build included)
+9-3-12,27,cp,,cplex-cp,TIMEOUT,,,60.00771479999821,,,,whole-run budget 60s exceeded (build included)
+9-3-12,27,ilp,,cplex-mip,TIMEOUT,,,60.01142769999569,,,,whole-run budget 60s exceeded (build included)
+7-4-2,28,cp,,cplex-cp,SAT,0.007343600002059247,0.006,0.050091000004613306,168,,480,
+7-4-2,28,ilp,,cplex-mip,SAT,0.010073700002976693,0.031000000002677552,0.038930800001253374,5684,,16324,
+4-7-6,28,cp,,cplex-cp,UNSAT_PRECHECK,,,3.7999998312443495e-06,,,,
+4-7-6,28,ilp,,cplex-mip,UNSAT_PRECHECK,,,5.000001692678779e-06,,,,
+6-5-5,30,cp,,cplex-cp,SAT,0.009533300006296486,30.9,30.95179829999688,450,,715,
+6-5-5,30,ilp,,cplex-mip,TIMEOUT,,,60.009818699996686,,,,whole-run budget 60s exceeded (build included)
+6-5-6,30,cp,,cplex-cp,TIMEOUT,,,60.00125470000057,,,,whole-run budget 60s exceeded (build included)
+6-5-6,30,ilp,,cplex-mip,TIMEOUT,,,60.01561850000144,,,,whole-run budget 60s exceeded (build included)
+10-3-13,30,cp,,cplex-cp,TIMEOUT,,,60.00843270000041,,,,whole-run budget 60s exceeded (build included)
+10-3-13,30,ilp,,cplex-mip,TIMEOUT,,,60.013895799995225,,,,whole-run budget 60s exceeded (build included)
+8-4-2,32,cp,,cplex-cp,SAT,0.007273399998666719,0.007,0.049545299996680114,192,,612,
+8-4-2,32,ilp,,cplex-mip,SAT,0.01428959999611834,0.031000000002677552,0.05727389999810839,8448,,24384,
+8-4-3,32,cp,,cplex-cp,SAT,0.008397199999308214,0.009,0.05467540000245208,288,,670,
+8-4-3,32,ilp,,cplex-mip,SAT,0.02703769999789074,0.062000000005355105,0.09290779999719234,12672,,36328,
+8-4-4,32,cp,,cplex-cp,SAT,0.009529399998427834,0.011,0.059251899998344015,384,,728,
+8-4-4,32,ilp,,cplex-mip,SAT,0.03178009999828646,0.062000000005355105,0.11006489999999758,16896,,48272,
+8-4-5,32,cp,,cplex-cp,SAT,0.011722099996404722,0.014,0.07296550000319257,480,,786,
+8-4-5,32,ilp,,cplex-mip,SAT,0.039564200000313576,0.125,0.15626760000304785,21120,,60216,
+8-4-6,32,cp,,cplex-cp,SAT,0.012857099995017052,0.015,0.07092750000447268,576,,844,
+8-4-6,32,ilp,,cplex-mip,SAT,0.046135800002957694,36.26600000000326,36.32221070000378,25344,,72160,
+4-8-7,32,cp,,cplex-cp,UNSAT_PRECHECK,,,4.2000028770416975e-06,,,,
+4-8-7,32,ilp,,cplex-mip,UNSAT_PRECHECK,,,5.199995939619839e-06,,,,
+8-4-7,32,cp,,cplex-cp,SAT,0.014359600005263928,0.722,0.7932760000039707,672,,902,
+8-4-7,32,ilp,,cplex-mip,TIMEOUT,,,60.01120959999389,,,,whole-run budget 60s exceeded (build included)
+8-4-8,32,cp,,cplex-cp,TIMEOUT,,,60.00339630000235,,,,whole-run budget 60s exceeded (build included)
+8-4-8,32,ilp,,cplex-mip,TIMEOUT,,,60.01407780000591,,,,whole-run budget 60s exceeded (build included)
+8-4-9,32,cp,,cplex-cp,TIMEOUT,,,60.009566200002155,,,,whole-run budget 60s exceeded (build included)
+8-4-9,32,ilp,,cplex-mip,TIMEOUT,,,60.01296230000298,,,,whole-run budget 60s exceeded (build included)
+8-4-10,32,cp,,cplex-cp,TIMEOUT,,,60.01157830000011,,,,whole-run budget 60s exceeded (build included)
+8-4-10,32,ilp,,cplex-mip,TIMEOUT,,,60.01631940000516,,,,whole-run budget 60s exceeded (build included)
+5-7-5,35,cp,,cplex-cp,TIMEOUT,,,60.00111490000563,,,,whole-run budget 60s exceeded (build included)
+5-7-5,35,ilp,,cplex-mip,TIMEOUT,,,60.014176199998474,,,,whole-run budget 60s exceeded (build included)
+6-6-3,36,cp,,cplex-cp,SAT,0.012337599997408688,0.022,0.0828274000014062,324,,834,
+6-6-3,36,ilp,,cplex-mip,SAT,0.026449299999512732,0.125,0.16470459999982268,11988,,34776,
+9-4-6,36,cp,,cplex-cp,SAT,0.01746119999734219,0.021,0.09470660000079079,648,,1020,
+9-4-6,36,ilp,,cplex-mip,SAT,0.07112819999747444,24.531999999999243,24.613940099996398,35964,,102960,
+4-9-7,36,cp,,cplex-cp,UNSAT_PRECHECK,,,3.8000071072019637e-06,,,,
+4-9-7,36,ilp,,cplex-mip,UNSAT_PRECHECK,,,5.299996701069176e-06,,,,
+6-6-7,36,cp,,cplex-cp,TIMEOUT,,,60.006922000000486,,,,whole-run budget 60s exceeded (build included)
+6-6-7,36,ilp,,cplex-mip,TIMEOUT,,,60.002360799997405,,,,whole-run budget 60s exceeded (build included)
+9-4-7,36,cp,,cplex-cp,SAT,0.01799860000028275,0.022,0.09863869999389863,756,,1085,
+9-4-7,36,ilp,,cplex-mip,TIMEOUT,,,59.994639099997585,,,,whole-run budget 60s exceeded (build included)
+9-4-8,36,cp,,cplex-cp,SAT,0.01941399999486748,0.789,0.8732365000032587,864,,1150,
+9-4-8,36,ilp,,cplex-mip,TIMEOUT,,,60.0049904999978,,,,whole-run budget 60s exceeded (build included)
+9-4-9,36,cp,,cplex-cp,TIMEOUT,,,60.00792850000289,,,,whole-run budget 60s exceeded (build included)
+9-4-9,36,ilp,,cplex-mip,TIMEOUT,,,60.00902930000302,,,,whole-run budget 60s exceeded (build included)
+9-4-10,36,cp,,cplex-cp,TIMEOUT,,,60.00469979999616,,,,whole-run budget 60s exceeded (build included)
+9-4-10,36,ilp,,cplex-mip,TIMEOUT,,,60.0096643999932,,,,whole-run budget 60s exceeded (build included)
+5-8-3,40,cp,,cplex-cp,TIMEOUT,,,60.01349449999543,,,,whole-run budget 60s exceeded (build included)
+5-8-3,40,ilp,,cplex-mip,UNSAT,0.02590569999301806,28.32800000000134,28.34642000000167,12300,,36015,
+7-6-3,42,cp,,cplex-cp,SAT,0.014561399999365676,0.095,0.1618705000000773,378,,1098,
+7-6-3,42,ilp,,cplex-mip,SAT,0.037962400005199015,7.764999999999418,7.8094272000016645,18963,,55251,
+6-7-4,42,cp,,cplex-cp,TIMEOUT,,,60.001181200001156,,,,whole-run budget 60s exceeded (build included)
+6-7-4,42,ilp,,cplex-mip,TIMEOUT,,,60.00691809999989,,,,whole-run budget 60s exceeded (build included)
+9-5-2,45,cp,,cplex-cp,SAT,0.014428499998757616,0.011,0.07303769999998622,270,,1156,
+9-5-2,45,ilp,,cplex-mip,SAT,0.03885960000479827,0.9839999999967404,1.0176614000010886,18630,,54558,
+7-7-3,49,cp,,cplex-cp,SAT,0.020296000002417713,0.022,0.10234849999687867,441,,1455,
+7-7-3,49,ilp,,cplex-mip,SAT,0.04723009999725036,35.60899999999674,35.67223430000013,25725,,75432,
+7-7-8,49,cp,,cplex-cp,TIMEOUT,,,60.007180600005086,,,,whole-run budget 60s exceeded (build included)
+7-7-8,49,ilp,,cplex-mip,TIMEOUT,,,60.001865300000645,,,,whole-run budget 60s exceeded (build included)
+5-10-4,50,cp,,cplex-cp,TIMEOUT,,,60.01053269999829,,,,whole-run budget 60s exceeded (build included)
+5-10-4,50,ilp,,cplex-mip,UNSAT,0.04720989999623271,31.735000000000582,31.786142400000244,25500,,74945,
+5-10-5,50,cp,,cplex-cp,TIMEOUT,,,60.00879920000443,,,,whole-run budget 60s exceeded (build included)
+5-10-5,50,ilp,,cplex-mip,UNSAT,0.05997819999902276,52.46800000000076,52.5317647999982,31875,,93375,
+6-9-4,54,cp,,cplex-cp,TIMEOUT,,,60.00704219999898,,,,whole-run budget 60s exceeded (build included)
+6-9-4,54,ilp,,cplex-mip,TIMEOUT,,,60.00214479999704,,,,whole-run budget 60s exceeded (build included)
+10-6-7,60,cp,,cplex-cp,TIMEOUT,,,60.003662000002805,,,,whole-run budget 60s exceeded (build included)
+10-6-7,60,ilp,,cplex-mip,TIMEOUT,,,60.00979820000066,,,,whole-run budget 60s exceeded (build included)
+8-8-9,64,cp,,cplex-cp,TIMEOUT,,,60.00699860000168,,,,whole-run budget 60s exceeded (build included)
+8-8-9,64,ilp,,cplex-mip,TIMEOUT,,,60.01148020000255,,,,whole-run budget 60s exceeded (build included)
+11-6-2,66,cp,,cplex-cp,SAT,0.02875560000393307,0.023,0.11646930000279099,396,,2391,
+11-6-2,66,ilp,,cplex-mip,SAT,0.10665670000162208,3.0,3.106811600002402,48642,,143869,
+8-10-3,80,cp,,cplex-cp,TIMEOUT,,,60.014008099999046,,,,whole-run budget 60s exceeded (build included)
+8-10-3,80,ilp,,cplex-mip,TIMEOUT,,,60.01561760000186,,,,whole-run budget 60s exceeded (build included)
+9-9-3,81,cp,,cplex-cp,SAT,0.05002349999995204,0.856,1.0249101000008523,729,,3705,
+9-9-3,81,ilp,,cplex-mip,TIMEOUT,,,60.00856879999628,,,,whole-run budget 60s exceeded (build included)
+9-9-10,81,cp,,cplex-cp,TIMEOUT,,,60.0056065999961,,,,whole-run budget 60s exceeded (build included)
+9-9-10,81,ilp,,cplex-mip,TIMEOUT,,,60.01476730000286,,,,whole-run budget 60s exceeded (build included)
+10-9-3,90,cp,,cplex-cp,SAT,0.07845520000410033,2.056,2.247399799998675,810,,4521,
+10-9-3,90,ilp,,cplex-mip,TIMEOUT,,,60.014587600002415,,,,whole-run budget 60s exceeded (build included)
+13-7-2,91,cp,,cplex-cp,SAT,0.06625670000357786,0.069,0.2286623999971198,546,,4437,
+13-7-2,91,ilp,,cplex-mip,TIMEOUT,,,60.00092700000096,,,,whole-run budget 60s exceeded (build included)
+15-8-2,120,cp,,cplex-cp,SAT,0.10972100000071805,0.143,0.4170133000006899,720,,7594,
+15-8-2,120,ilp,,cplex-mip,SAT,0.4483101000005263,37.67199999999866,38.13268600000447,217800,,650010,
+17-9-2,153,cp,,cplex-cp,SAT,0.18743089999770746,0.162,0.594332000000577,918,,12210,
+17-9-2,153,ilp,,cplex-mip,TIMEOUT,,,60.0098130999977,,,,whole-run budget 60s exceeded (build included)
+19-10-2,190,cp,,cplex-cp,SAT,0.2949055999997654,0.174,0.8194056000065757,1140,,18681,
+19-10-2,190,ilp,,cplex-mip,TIMEOUT,,,60.0152276000008,,,,whole-run budget 60s exceeded (build included)

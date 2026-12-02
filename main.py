@@ -83,14 +83,41 @@ def _run_sat(args: Any) -> dict[str, Any]:
 
 
 def _run_cp(args: Any) -> dict[str, Any]:
-    """Chạy solver CP-SAT."""
+    """Chạy solver CP (OR-Tools CP-SAT hoặc IBM CPLEX CP Optimizer)."""
+    w, g, s = args.weeks, args.groups, args.size
+    num_workers = (args.workers or 1) if args.csv else args.workers
+    if args.solver == "cplex-cp":
+        from src import cplex_cp_solver
+
+        if args.csv and check_partner_bound(w, g, s)[0]:
+            failure = cplex_cp_solver.prepare_cplex_cp()
+            if failure is not None:
+                return dict(
+                    failure,
+                    method="cp",
+                    solver="cplex-cp",
+                    w=w,
+                    g=g,
+                    s=s,
+                    n=g * s,
+                    sb=args.sb,
+                )
+        return cplex_cp_solver.solve_sgp_cplex_cp(
+            w,
+            g,
+            s,
+            timeout_seconds=args.timeout,
+            sb=args.sb,
+            num_workers=num_workers,
+        )
+
     return solve_sgp_cp(
-        args.weeks,
-        args.groups,
-        args.size,
+        w,
+        g,
+        s,
         timeout_seconds=args.timeout,
         sb=args.sb,
-        num_workers=(args.workers or 1) if args.csv else args.workers,
+        num_workers=num_workers,
     )
 
 
@@ -114,7 +141,33 @@ def _run_order(args: Any) -> dict[str, Any]:
 
 
 def _run_ilp(args: Any) -> dict[str, Any]:
-    """Chạy solver ILP."""
+    """Chạy solver ILP (Gurobi hoặc IBM CPLEX MIP)."""
+    w, g, s = args.weeks, args.groups, args.size
+    if args.solver == "cplex-mip":
+        from src import cplex_mip_solver
+
+        if args.csv and check_partner_bound(w, g, s)[0]:
+            failure = cplex_mip_solver.prepare_cplex_mip()
+            if failure is not None:
+                return dict(
+                    failure,
+                    method="ilp",
+                    solver="cplex-mip",
+                    w=w,
+                    g=g,
+                    s=s,
+                    n=g * s,
+                    sb=args.sb,
+                )
+        return cplex_mip_solver.solve_sgp_cplex_mip(
+            w,
+            g,
+            s,
+            timeout_seconds=args.timeout,
+            sb=args.sb,
+            num_threads=1 if args.csv else None,
+        )
+
     from src import ilp_solver
 
     solver_fn = getattr(ilp_solver, "solve_sgp_ilp", None)
@@ -122,7 +175,6 @@ def _run_ilp(args: Any) -> dict[str, Any]:
         raise NotImplementedError(
             "Method --method ilp requires src/ilp_solver.py, which is not yet implemented."
         )
-    w, g, s = args.weeks, args.groups, args.size
     if args.csv and check_partner_bound(w, g, s)[0]:
         failure = ilp_solver.prepare_gurobi()
         if failure is not None:
