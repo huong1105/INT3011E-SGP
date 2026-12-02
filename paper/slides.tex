@@ -154,12 +154,12 @@ Cho $g$ nhóm, mỗi nhóm gồm $s$ người ($n = g \cdot s$ người chơi) v
 \begin{align*}
     \sum_{j=0}^{g-1} x_{i,j,k} &= 1 && \forall i, k\ \text{(C1)} \\
     \sum_{i=0}^{n-1} x_{i,j,k} &= s && \forall j, k\ \text{(C2)} \\
-    y_{i_1,i_2,j,k} &\ge x_{i_1,j,k} + x_{i_2,j,k} - 1 && \text{(McCormick dưới)} \\
-    y_{i_1,i_2,j,k} &\le x_{i_1,j,k}, \quad y_{i_1,i_2,j,k} \le x_{i_2,j,k} && \text{(McCormick trên)} \\
+    y_{i_1,i_2,j,k} &\ge x_{i_1,j,k} + x_{i_2,j,k} - 1 && \text{(tuyến tính hóa dưới)} \\
+    y_{i_1,i_2,j,k} &\le x_{i_1,j,k}, \quad y_{i_1,i_2,j,k} \le x_{i_2,j,k} && \text{(tuyến tính hóa trên)} \\
     \sum_{k=0}^{w-1} \sum_{j=0}^{g-1} y_{i_1,i_2,j,k} &\le 1 && \forall i_1 < i_2\ \text{(C3)}
 \end{align*}
 \begin{itemize}\setlength{\itemsep}{2pt}
-    \item Do $x \in \{0,1\}$ và hàm mục tiêu bằng 0, McCormick ép $y \in \{0,1\}$ mà không cần khai báo nguyên.
+    \item Do $x \in \{0,1\}$ và hàm mục tiêu bằng 0, các bất đẳng thức tuyến tính hóa ép $y \in \{0,1\}$ mà không cần khai báo nguyên.
     \item Kích thước: $ngw$ biến nhị phân, $\binom{n}{2}gw$ liên tục và $nw + gw + 3\binom{n}{2}gw + \binom{n}{2}$ ràng buộc.
 \end{itemize}
 \end{frame}
@@ -288,7 +288,7 @@ Cardinality Network & $O(n \log^2 n)$ & $O(n \log^2 n)$ & Mạng sắp xếp ch�
         \item \textbf{Hoán vị nhóm:} $(g!)^w$ cách đổi thứ tự các nhóm trong từng tuần.
         \item \textbf{Hoán vị tuần:} $w!$ cách đảo thứ tự giữa $w$ tuần.
     \end{enumerate}
-    \item Nếu không phá đối xứng, bộ giải CDCL và CP/ILP sẽ lặp lại việc duyệt vô ích các nhánh lời giải đẳng cấu.
+    \item Nếu không phá đối xứng, bộ giải CDCL và CP/ILP sẽ lặp lại việc duyệt vô ích các nhánh lời giải tương đương.
     \item Hiệu quả của phá đối xứng thể hiện rõ nhất ở các \textbf{bài toán vô nghiệm (UNSAT)}, vì bộ giải phải quét hết toàn bộ không gian tìm kiếm mới chứng minh được vô nghiệm.
 \end{itemize}
 \end{frame}

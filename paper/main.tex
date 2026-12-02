@@ -243,7 +243,7 @@ In Integer Linear Programming \cite{gurobi,cplex}, solved using both Gurobi and 
                           && i_1 < i_2,\ j \in J,\ k \in K, \label{eq:ilp_lin_ub} \\
                       & \sum_{k=0}^{w-1} \sum_{j=0}^{g-1} y_{i_1,i_2,j,k} \le 1 && \forall i_1 < i_2 \quad \text{(C3)}. \label{eq:ilp_c3}
 \end{align}
-Since SGP is a feasibility problem, the objective function is set to zero. Together with $0 \le y_{i_1,i_2,j,k} \le 1$, the McCormick inequalities~\eqref{eq:ilp_lin}--\eqref{eq:ilp_lin_ub} force $y_{i_1,i_2,j,k} = x_{i_1,j,k} x_{i_2,j,k} \in \{0, 1\}$ whenever $x$ is binary: if both players share group $j$ in week $k$, \eqref{eq:ilp_lin} forces $y_{i_1,i_2,j,k} = 1$; otherwise, \eqref{eq:ilp_lin_ub} forces $y_{i_1,i_2,j,k} = 0$. Therefore, $y$ does not need to be declared as integer.
+Since SGP is a feasibility problem, the objective function is set to zero. Together with $0 \le y_{i_1,i_2,j,k} \le 1$, the linearization inequalities~\eqref{eq:ilp_lin}--\eqref{eq:ilp_lin_ub} force $y_{i_1,i_2,j,k} = x_{i_1,j,k} x_{i_2,j,k} \in \{0, 1\}$ whenever $x$ is binary: if both players share group $j$ in week $k$, \eqref{eq:ilp_lin} forces $y_{i_1,i_2,j,k} = 1$; otherwise, \eqref{eq:ilp_lin_ub} forces $y_{i_1,i_2,j,k} = 0$. Therefore, $y$ does not need to be declared as integer.
 
 Without symmetry breaking, the ILP model has $ngw$ binary variables, $\binom{n}{2}gw$ continuous variables, and
 \begin{equation}
@@ -258,7 +258,7 @@ linear constraints. Symmetry breaking adds unit equality constraints $x_{i,j,k} 
 \subsection{Direct three-index SAT encoding}
 \label{sec:sat_model}
 
-We adopt the three-index one-hot encoding of the New SAT Encoding (NSE)~\cite{kieu2025nse}, in contrast to the earlier four-index encoding~\cite{gent2005sat}. Using one-based indices $1 \le i \le n$, $1 \le j \le g$, and $1 \le t \le w$, we define primary Boolean variables
+We adopt the direct three-index Boolean encoding of the New SAT Encoding (NSE)~\cite{kieu2025nse}, in contrast to the earlier four-index encoding~\cite{gent2005sat}. Using one-based indices $1 \le i \le n$, $1 \le j \le g$, and $1 \le t \le w$, we define primary Boolean variables
 \begin{equation}
  x_{i,j,t}=1
  \quad\Longleftrightarrow\quad
@@ -346,7 +346,7 @@ and the number of clauses is $O(kn)$. The boundary cases $k=0$ and $k=n$ use $n$
 We also evaluate three standard encodings from PySAT:
 \begin{itemize}[noitemsep]
     \item Sequential Counter \cite{sinz2005towards}: Uses a rectangular grid of prefix counters to enforce both upper and lower bounds ($\sum a_i \le k$ and $\sum \neg a_i \le n - k$). It keeps slightly more auxiliary variables than NSC on small $s$, while emitting slightly fewer clauses overall.
-    \item Totalizer \cite{bailleux2003totalizer}: Recursively merges unary counts in a balanced binary tree, relating child sums to parent thresholds. Because both bounds are encoded as separate trees for equality, auxiliary counts grow as $O(n \log n)$ and clauses as $O(n^2)$.
+    \item Totalizer \cite{bailleux2003totalizer}: Recursively merges threshold counts in a balanced binary tree, relating child sums to parent thresholds. Because both bounds are encoded as separate trees for equality, auxiliary counts grow as $O(n \log n)$ and clauses as $O(n^2)$.
     \item Cardinality Network \cite{asin2009cardnet}: Uses odd-even sorting and selection networks to isolate the $k$-th threshold. It has $O(n \log^2 n)$ asymptotic size, though network padding adds noticeable overhead on small and medium inputs.
 \end{itemize}
 
@@ -371,7 +371,7 @@ Table~\ref{tab:cardinality-complexity} summarizes the cost per C2 constraint. Fo
 \subsection{Slot-based order encoding}
 \label{sec:order_encoding}
 
-Order Encoding \cite{tamura2009order} replaces one-hot membership variables with an integer variable for each group slot and represents its value with unary threshold literals. Let $K = \{0, \ldots, w - 1\}$, $J = \{0, \ldots, g - 1\}$, $C = \{0, \ldots, s - 1\}$, and $V = \{1, \ldots, n\}$. Let $P_{k,j,c} \in V$ denote the player in slot $c$ of group $j$ in week $k$. For $n > 1$, we introduce Boolean threshold variables
+Order Encoding \cite{tamura2009order} replaces direct Boolean membership variables with an integer variable for each group slot and represents its value with threshold Boolean variables. Let $K = \{0, \ldots, w - 1\}$, $J = \{0, \ldots, g - 1\}$, $C = \{0, \ldots, s - 1\}$, and $V = \{1, \ldots, n\}$. Let $P_{k,j,c} \in V$ denote the player in slot $c$ of group $j$ in week $k$. For $n > 1$, we introduce Boolean threshold variables
 \begin{equation}
  B_{k,j,c,v}\ \Longleftrightarrow\ (P_{k,j,c}\le v),
  \qquad 1\le v\le n-1.
@@ -405,7 +405,7 @@ linking each slot value $i$ to its membership indicator $e_{k,i,j}$. C3 is then 
  \neg e_{k_2,i_1,j_2}\lor\neg e_{k_2,i_2,j_2}.
  \label{eq:order-c3}
 \end{equation}
-Because C3 only uses $e_{k,i,j}$ negatively, one-directional channeling is sufficient and preserves all valid schedules. Note that compiling the $w(n-1)$ equality constraints in~\eqref{eq:order-alldiff} adds $O(w n^3)$ auxiliary variables and clauses.
+Because C3 only uses $e_{k,i,j}$ negatively, one-way linking is sufficient and preserves all valid schedules. Note that compiling the $w(n-1)$ equality constraints in~\eqref{eq:order-alldiff} adds $O(w n^3)$ auxiliary variables and clauses.
 
 \subsection{Static symmetry breaking}
 \label{sec:symmetry_breaking}
@@ -418,7 +418,7 @@ For $j \in \{1, \ldots, g\}$ and $c \in \{1, \ldots, s\}$, week~1 assigns player
  x_{(j-1)s+c,\,j,\,1}=1.
  \label{eq:sb1}
 \end{equation}
-This adds $gs$ unit clauses. Given any valid schedule $S$, renaming the $s$ players of group $j$ in week~1 to $\{(j-1)s+1, \ldots, js\}$ across all weeks gives an isomorphic schedule satisfying~\eqref{eq:sb1}.
+This adds $gs$ unit clauses. Given any valid schedule $S$, renaming the $s$ players of group $j$ in week~1 to $\{(j-1)s+1, \ldots, js\}$ across all weeks gives an equivalent schedule satisfying~\eqref{eq:sb1}.
 
 \paragraph{SB2 (fixed leaders in later weeks).}
 For every week $2 \le t \le w$ and every player $1 \le i \le \min(g, s)$,
@@ -613,9 +613,9 @@ Symmetry breaking has two clear effects. First, while only CPLEX MIP proves UNSA
 \section{Conclusion}
 \label{sec:conclusion}
 
-We implemented and compared four exact approaches to the Social Golfer Problem under a shared single-thread 60-second benchmark: direct three-index SAT with four cardinality encodings, slot-based Order Encoding, Constraint Programming (OR-Tools CP-SAT and IBM CPLEX CP Optimizer), and Integer Linear Programming (Gurobi and IBM CPLEX MIP). Among the group-size encodings, NSC uses the fewest auxiliary variables, reaches the lowest median runtime on CaDiCaL, and solves the most instances on Glucose. Across the 64 active instances without symmetry breaking, direct three-index SAT solves more instances and runs faster than Order Encoding on common cases, while IBM CPLEX CP achieves the highest SAT coverage (34 cases) and fastest median time (0.10~s), IBM CPLEX MIP already proves 3 non-precheck UNSAT instances, and SAT remains competitive on dense multi-week instances. Adding static symmetry breaking (\texttt{sb1} and \texttt{full}) raises solver-proved UNSAT coverage to 8 of 8 across the portfolio, cuts paired mean runtimes for Order Encoding, CP, and CPLEX MIP, and increases total decided instances to 50 out of 64.
+We implemented and compared four exact approaches to the Social Golfer Problem under a shared single-thread 60-second benchmark: direct three-index SAT with four cardinality encodings, slot-based Order Encoding, Constraint Programming (OR-Tools CP-SAT and IBM CPLEX CP Optimizer), and Integer Linear Programming (Gurobi and IBM CPLEX MIP). Among the group-size encodings, NSC uses the fewest auxiliary variables, reaches the lowest median runtime on CaDiCaL, and solves the most instances on Glucose. Across the 64 active instances without symmetry breaking, direct three-index SAT solves more instances and runs faster than Order Encoding on common cases, while IBM CPLEX CP achieves the highest SAT coverage (34 cases) and fastest median time (0.10~s), IBM CPLEX MIP already proves 3 non-precheck UNSAT instances, and SAT remains competitive on dense multi-week instances. Adding static symmetry breaking (\texttt{sb1} and \texttt{full}) raises solver-proved UNSAT coverage to 8 of 8 across all tested solvers, cuts paired mean runtimes for Order Encoding, CP, and CPLEX MIP, and increases total decided instances to 50 out of 64.
 
-Fourteen active instances (nine with unknown status in the source benchmark) as well as the two largest instances (\texttt{11-11-12} and \texttt{13-13-14}) remain undecided within our 60-second single-threaded limit. Future work could examine multi-threaded solving, longer time budgets, lexicographic ordering across weeks, and auxiliary pair variables to reduce the cubic-to-quartic clause growth of C3 in SAT formulas.
+Fourteen active instances (nine with unknown status in the source benchmark) as well as the two largest instances (\texttt{11-11-12} and \texttt{13-13-14}) remain undecided within our 60-second single-threaded limit. Future work could examine multi-threaded solving, longer time budgets, lexicographic ordering across weeks, and auxiliary pair variables to reduce the rapid $O(w^2 g^2 n^2)$ clause growth of C3 in SAT formulas.
 
 \section*{Data availability}
 The source code, benchmark instances, and experimental results are publicly available at \url{https://github.com/huong1105/INT3011E-SGP}.
